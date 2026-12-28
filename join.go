@@ -29,12 +29,12 @@ func guestKeyPath(name string) (string, error) {
 }
 
 // joinArgs finds the code, the relay that has the invitation, and the name for the machine if one was chosen.
-func joinArgs(args []string) (code, relay, name string, err error) {
+func joinArgs(args []string) (code, relay, name string, sure bool, err error) {
 	code = os.Getenv(inviteEnv)
 	if len(args) > 0 && args[0] == "-" {
 		b, err := io.ReadAll(io.LimitReader(lineReader{os.Stdin}, 4096))
 		if err != nil {
-			return "", "", "", err
+			return "", "", "", false, err
 		}
 		code, args = string(b), args[1:]
 	} else if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
@@ -42,14 +42,15 @@ func joinArgs(args []string) (code, relay, name string, err error) {
 	}
 	fs := newFlags("join")
 	fs.StringVar(&name, "name", "", "what you will call the machine")
-	fs.StringVar(&relay, "relay", hostedRelay, "the relay it is for")
+	fs.StringVar(&relay, "relay", "", "the relay it is for")
+	fs.BoolVar(&sure, "yes", false, "for a group: do not ask")
 	if err := fs.Parse(args); err != nil {
-		return "", "", "", err
+		return "", "", "", false, err
 	}
 	if code == "" || fs.NArg() > 0 {
-		return "", "", "", errors.New("usage: nlink join CODE [--name NAME] [--relay URL]   (- reads it from stdin; or set " + inviteEnv + ")")
+		return "", "", "", false, errors.New("usage: nlink join CODE [--name NAME] [--relay URL]   (- reads it from stdin; or set " + inviteEnv + ")")
 	}
-	return code, relay, name, nil
+	return code, relay, name, sure, nil
 }
 
 var (
@@ -90,49 +91,30 @@ func handOver(ctx context.Context, name string, m machine, once, key ed25519.Pri
 }
 
 func join(ctx context.Context, args []string, say io.Writer) error {
-	code, relay, name, err := joinArgs(args)
+	code, relay, name, sure, err := joinArgs(args)
 	if err != nil {
 		return err
 	}
-	i, err := fetchInvitation(ctx, relay, code)
+	c, notLoggedIn := loggedIn()
+	if relay == "" && notLoggedIn == nil {
+		relay = c.Relay
+	}
+	text, err := fetchText(ctx, cmp.Or(relay, hostedRelay), code)
 	if err != nil {
 		return err
 	}
-	name = cmp.Or(name, i.Name)
-	if err := checkName(name); err != nil {
-		return err
+	if t, ok := readTicket(text); ok {
+		if notLoggedIn != nil {
+			return errors.New("this is an invitation into a group: run  nlink login  first, and then this again")
+		}
+		return joinGroup(ctx, c, t, sure, os.Stdin, say)
 	}
-	all, err := loadMachines()
+	i, err := readInvitation(text)
 	if err != nil {
 		return err
 	}
-	if old, ok := all[name]; ok && (old.Guest == nil || old.ID != i.ID) {
-		return fmt.Errorf("you have a machine called %s already: choose another with --name", name)
-	}
-	m := machine{ID: i.ID, User: i.User, HostKey: i.HostKey, Guest: &guestPass{Relay: i.Relay, Pass: i.Pass, Until: i.Until}}
-
-	// The key ends with the invitation and opens one machine, and nobody may be there to type a passphrase.
-	_, key, err := ed25519.GenerateKey(rand.Reader)
+	name, note, err := acceptInvitation(ctx, i, name)
 	if err != nil {
-		return err
-	}
-	path, err := guestKeyPath(name)
-	if err != nil {
-		return err
-	}
-	block, err := ssh.MarshalPrivateKey(key, "")
-	if err != nil {
-		return err
-	}
-	note, err := handOver(ctx, name, m, ed25519.NewKeyFromSeed(i.Once), key)
-	if err != nil {
-		return err
-	}
-	if err := writePrivate(path, pem.EncodeToMemory(block)); err != nil {
-		return err
-	}
-	all[name] = m
-	if err := saveMachines(all); err != nil {
 		return err
 	}
 	fmt.Fprintf(say, "You can log in until %s:\n\n  %s %s [COMMAND...]\n", shown(i.Until), howToRun(), name)
@@ -140,6 +122,48 @@ func join(ctx context.Context, args []string, say io.Writer) error {
 		fmt.Fprintf(say, "\nFrom %s (the commands it names run there):\n\n%s\n", name, note)
 	}
 	return nil
+}
+
+// acceptInvitation makes this computer a guest of one machine, and returns what it is called here.
+func acceptInvitation(ctx context.Context, i invitation, name string) (used, note string, err error) {
+	name = cmp.Or(name, i.Name)
+	if err := checkName(name); err != nil {
+		return "", "", err
+	}
+	all, err := loadMachines()
+	if err != nil {
+		return "", "", err
+	}
+	if old, ok := all[name]; ok && (old.Guest == nil || old.ID != i.ID) {
+		return "", "", fmt.Errorf("you have a machine called %s already: choose another with --name", name)
+	}
+	m := machine{ID: i.ID, User: i.User, HostKey: i.HostKey, Guest: &guestPass{Relay: i.Relay, Pass: i.Pass, Until: i.Until}}
+
+	// The key ends with the invitation and opens one machine, and nobody may be there to type a passphrase.
+	_, key, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		return "", "", err
+	}
+	path, err := guestKeyPath(name)
+	if err != nil {
+		return "", "", err
+	}
+	block, err := ssh.MarshalPrivateKey(key, "")
+	if err != nil {
+		return "", "", err
+	}
+	note, err = handOver(ctx, name, m, ed25519.NewKeyFromSeed(i.Once), key)
+	if err != nil {
+		return "", "", err
+	}
+	if err := writePrivate(path, pem.EncodeToMemory(block)); err != nil {
+		return "", "", err
+	}
+	all[name] = m
+	if err := saveMachines(all); err != nil {
+		return "", "", err
+	}
+	return name, note, nil
 }
 
 // howToRun is "nlink" where typing that runs this program, and its whole path elsewhere.

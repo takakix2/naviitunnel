@@ -22,6 +22,11 @@ var inJapaneseWords = map[string]string{
   nlink guests home                        招待した人の一覧
   nlink guests home forget alice           招待を取り消す
 
+グループで使う（すべてのマシンに入れる）:
+  nlink members invite bob                 bob を招待する（bob は自分のアカウントでログインする）
+  nlink members                            グループのメンバーの一覧
+  nlink members forget bob                 bob をグループから外す
+
 やめるとき:
   nlink forget home                        マシンの登録を外す
   nlink logout                             この PC をアカウントから外す
@@ -43,6 +48,15 @@ var inJapaneseWords = map[string]string{
   nlink list                               マシンの一覧
   nlink pcs                                アカウントに登録されている PC の一覧
   nlink pcs forget 名前                    PC をアカウントから外し、接続を切断する
+  nlink pcs invite                         別の PC を追加する（どのネットワークからでも）
+  nlink members                            グループのメンバーの一覧。メンバーはすべてのマシンにログインできる
+  nlink members invite 名前 [--group グループ名] [--as 自分の名前] [--yes]
+                                           招待する相手が実行するコマンドを表示する（相手は自分のアカウントを使う）
+  nlink members promote 名前               管理者にする（マシンの追加、招待、取り消しができる）。demote 名前 で戻す
+  nlink members forget 名前                グループから外し、接続を切断する
+  nlink members leave                      自分がグループから抜ける
+  nlink update [名前...]                   マシンの nlink を、この PC と同じバージョンに更新する（どこからでも）。
+                                           接続中の場合は切断される。更新後に接続できないマシンは、元のバージョンに戻る
   nlink usage                              今月、中継サーバーを通った通信量と上限
   nlink account delete                     アカウントと、中継サーバーにある情報を削除する
   nlink forget 名前                        マシンの登録を外し、接続を切断する
@@ -50,7 +64,7 @@ var inJapaneseWords = map[string]string{
                                            別のネットワークにいる人を招待するコマンドを表示する（1 回だけ有効）。
                                            --welcome のコマンドの結果は、参加したときに相手に表示される
   nlink guests マシン [forget 相手]        招待した人の一覧。forget で取り消し、接続を切断する
-  nlink join コード [--name 名前]          招待を受ける。アカウントは不要。コードを - にすると標準入力から読む
+  nlink join コード [--name 名前]          招待を受ける。アカウントはグループへの招待でのみ必要。コードを - にすると標準入力から読む
   nlink version | licenses
 
 マシン側:
@@ -67,6 +81,67 @@ var inJapaneseWords = map[string]string{
   nlink connect 名前                       ssh の設定用:  ProxyCommand nlink connect 名前
 ログインしている場合、enroll に ID は不要。マシンで次を実行した結果を入力する:
   nlink prove グループ 時刻`,
+
+	// a group
+	"this computer is not in your group yet. On one that is, run  nlink pcs invite , and here what it prints": "この PC はまだグループに入っていません。グループに入っている PC で nlink pcs invite を実行し、表示されたコマンドをこの PC で実行してください",
+	"only an administrator may do that":                                                                "この操作は管理者のみ行えます",
+	"somebody else changed the group at the same time; try again":                                      "ほかの人が同時にグループを変更しました。もう一度実行してください",
+	"%s does not know of this yet: %v":                                                                 "%s にはまだ伝わっていません: %s",
+	"A machine that is off or closed learns of it when it is back.":                                    "電源が切れているマシンや受け付けていないマシンには、次につながったときに伝わります。",
+	"its nlink is older than this one: run  nlink update":                                              "マシンの nlink が古いバージョンです。nlink update で更新してください",
+	"it could not be reached: %w":                                                                      "接続できませんでした: %s",
+	"this machine is in another group: add it again on its network":                                    "このマシンは別のグループに入っています。同じネットワークで追加し直してください",
+	"no member is called %s: see  nlink members":                                                       "%s というメンバーはいません。nlink members で確認してください",
+	"On the other computer, install nlink and run these before %s:":                                    "追加する PC に nlink をインストールし、%s までに次を実行してください。",
+	"Send this to %s, who installs nlink and runs it before %s:":                                       "次のコマンドを %s に送ってください。nlink をインストールし、%s までに実行してもらいます。",
+	"nothing was changed":                                                                              "変更しませんでした",
+	"this computer is in that group already":                                                           "この PC はすでにこのグループに入っています",
+	"you are in a group already: leave it first, with  nlink members leave":                            "すでに別のグループに入っています。先に nlink members leave で抜けてください",
+	"you are in a group already: leave it first":                                                       "すでに別のグループに入っています。先に抜けてください",
+	"you have machines of your own: use another account":                                               "このアカウントには自分のマシンがあります。グループには別のアカウントで参加してください",
+	"the permit is over, or was used":                                                                  "この招待は期限が切れているか、すでに使われています",
+	"there are others in the group":                                                                    "グループにほかのメンバーがいます",
+	"leave the group first":                                                                            "先にグループから抜けてください",
+	"this is for another computer of whoever made it. For another person:  nlink members invite NAME":  "これは、作成した人の別の PC を追加するためのコードです。ほかの人を招待するには nlink members invite を使います",
+	"You are invited into the group %s, as %s. Its administrators can take you out again. Join? [y/N]": "グループ「%s」に %s として招待されています。管理者はあなたをグループから外すことができます。参加しますか？ [y/N]",
+	"You are in the group %s. Its machines:":                                                           "グループ「%s」に参加しました。使えるマシン:",
+	"you are in no group: it begins with  nlink members invite NAME":                                   "グループに入っていません。nlink members invite で最初の人を招待すると始まります",
+	"you are in no group":                                                                              "グループに入っていません",
+	"that is you: use  nlink members leave":                                                            "それは自分自身です。nlink members leave を使ってください",
+	"%s is an administrator now":                                                                       "%s を管理者にしました",
+	"%s is no administrator any more":                                                                  "%s を管理者から外しました",
+	"%s is out of the group, and their connections are cut.\nWhat they left on the machines themselves is still there: programs, and keys for the machine's own ssh.": "%s をグループから外し、接続を切断しました。\nマシンに残したプログラムや、マシン自体の ssh に登録した鍵は残っています。必要に応じて削除してください。",
+	"You are in no group. To let others in to all your machines:  nlink members invite NAME":                                                                          "グループに入っていません。ほかの人がすべてのマシンに入れるようにするには nlink members invite を使います",
+	"%s administrator":        "%s 管理者",
+	"%s member":               "%s メンバー",
+	"%s administrator  (you)": "%s 管理者  （自分）",
+	"%s member  (you)":        "%s メンバー  （自分）",
+	"There is one administrator. If they lose their computer, nobody can change the group:  nlink members promote NAME": "管理者が 1 人だけです。その人の PC が使えなくなると、グループを変更できなくなります。nlink members promote でもう 1 人を管理者にしてください",
+	"what your group is called, such as your company":                                                                   "グループの名前（会社名など）",
+	"what the others will call you, if the group is new":                                                                "グループを始めるときの自分の名前",
+	"do not ask":              "確認せずに進める",
+	"for a group: do not ask": "グループへの招待: 確認せずに参加する",
+	"the group's name can have up to 60 letters, and none of  < > & \" \\": "グループ名は 60 文字までです。< > & \" \\ は使えません",
+	"the group is full: it can have up to %d members":                      "グループの人数が上限に達しています。メンバーは %s 人までです",
+	"the group is full": "グループの人数が上限に達しています。グループの管理者に連絡してください",
+	"a member is called %s already: choose another name":                                      "%s というメンバーがすでにいます。別の名前にしてください",
+	"All members of the group can log in to all of these:\n\n%s":                              "グループのメンバーは、次のすべてのマシンにログインできるようになります。\n\n%s",
+	"If some of them are not for the others, use another account for the group. Go on? [y/N]": "見せたくないマシンがある場合は、グループ用に別のアカウントを使ってください。続けますか？ [y/N]",
+	"you are the only one in the group":                                                       "グループにはほかに誰もいません",
+	"the last administrator has to stay":                                                      "最後の管理者は抜けられません。先にほかのメンバーを管理者にしてください",
+	"You are out of the group %s":                                                             "グループ「%s」から抜けました",
+	"this is an invitation into a group: run  nlink login  first, and then this again":        "これはグループへの招待です。先に nlink login を実行し、その後でもう一度実行してください",
+	"%s  added %s  (not in the group: nlink pcs invite)":                                      "%s  追加 %s  （グループ未参加: nlink pcs invite で追加できます）",
+
+	// update
+	"%s was updated":                "%s を更新しました",
+	"%s is up to date":              "%s は最新です",
+	"%s was not updated: %v":        "%s を更新できませんでした: %s",
+	"not all machines were updated": "更新できなかったマシンがあります",
+	"the new nlink could not be reached there, so the machine goes back to the one it had": "更新後の nlink に接続できませんでした。マシンは元のバージョンに戻ります",
+	"nlink does not run as a service there, so it can only be updated by hand":             "このマシンの nlink はサービスとして動作していないため、手動で更新する必要があります",
+	"it may be being updated right now: %w":                                                "ほかの人が更新中の可能性があります: %s",
+	"its nlink was too old for a group, and could not be updated: %w":                      "nlink がグループに対応していない古いバージョンで、更新もできませんでした: %s",
 
 	// login, logout, the account
 	"Log in with Google or Apple in the browser of this computer:\n\n  %s":    "この PC のブラウザで、Google または Apple のアカウントにログインしてください。\n\n  %s",

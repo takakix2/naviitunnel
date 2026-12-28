@@ -75,13 +75,13 @@ type letter struct {
 	Box string `json:"box"`
 }
 
-// leave puts the invitation at the relay for whoever has the code.
-func (c config) leave(ctx context.Context, code string, i invitation, until time.Time) error {
+// leave puts what the code is to stand for at the relay: an invitation or a ticket.
+func (c config) leave(ctx context.Context, code string, what any, until time.Time) error {
 	code, err := plainCode(code)
 	if err != nil {
 		return err
 	}
-	text, err := json.Marshal(i)
+	text, err := json.Marshal(what)
 	if err != nil {
 		return err
 	}
@@ -93,9 +93,9 @@ func (c config) leave(ctx context.Context, code string, i invitation, until time
 	return c.call(ctx, http.MethodPut, "/letter?"+q.Encode(), b, nil)
 }
 
-// fetchInvitation gets what the code stands for.
-func fetchInvitation(ctx context.Context, relay, code string) (invitation, error) {
-	var none invitation
+// fetchText gets what was left under a code.
+func fetchText(ctx context.Context, relay, code string) ([]byte, error) {
+	var none []byte
 	code, err := plainCode(code)
 	if err != nil {
 		return none, err
@@ -134,5 +134,5 @@ func fetchInvitation(ctx context.Context, relay, code string) (invitation, error
 	if err != nil {
 		return none, errors.New("what the relay has under that code was not made with it")
 	}
-	return readInvitation(text)
+	return text, nil
 }

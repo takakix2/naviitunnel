@@ -3,6 +3,7 @@ package main
 // What the account holds, after a login: its machines and its computers.
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"io"
 	"maps"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -87,11 +89,15 @@ func knownMachines(ctx context.Context, c config) ([]known, error) {
 }
 
 func listAccount(ctx context.Context, c config, out io.Writer) error {
+	_, groupErr := openGroup(ctx, c)
+	if groupErr != nil && !errors.Is(groupErr, errNotInYet) {
+		return groupErr
+	}
 	all, err := knownMachines(ctx, c)
 	for _, m := range all {
 		fmt.Fprintln(out, m)
 	}
-	return err
+	return cmp.Or(err, groupErr)
 }
 
 func listPCs(ctx context.Context, c config) ([]listed, string, error) {
@@ -112,10 +118,16 @@ func pcs(ctx context.Context, c config, out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	g, err := openGroup(ctx, c)
+	if err != nil && !errors.Is(err, errNotInYet) {
+		return err
+	}
 	for _, p := range all {
 		mark := ""
 		if p.ID == self {
 			mark = "  (this one)"
+		} else if g.several() && !g.hasPC(p.ID) {
+			mark = "  (not in the group: nlink pcs invite)"
 		}
 		fmt.Fprintf(out, "%-20s %s  added %s%v\n", p.Name, short(p.ID), time.UnixMilli(p.Added).Format("2006-01-02"), mark)
 	}
@@ -142,7 +154,15 @@ func forgetPC(ctx context.Context, c config, which string, out io.Writer) error 
 	case found[0].ID == self:
 		return errors.New("that is this computer: use  nlink logout")
 	}
-	if err := c.call(ctx, http.MethodDelete, "/pc?pc="+found[0].ID, nil, nil); err != nil {
+	g, err := openGroup(ctx, c)
+	if err != nil {
+		return err
+	}
+	done, err := g.forgetPC(ctx, found[0].ID, stderr)
+	if err == nil && !done {
+		err = c.call(ctx, http.MethodDelete, "/pc?pc="+found[0].ID, nil, nil)
+	}
+	if err != nil {
 		return err
 	}
 	fmt.Fprintf(out, "%s is out of your account, and its connections are cut\n", found[0].Name)
@@ -207,12 +227,20 @@ func deleteAccount(ctx context.Context, c config, in io.Reader, open func(string
 
 func pcsCommand(ctx context.Context, args []string) error {
 	forget := len(args) == 2 && args[0] == "forget"
-	if len(args) != 0 && !forget {
+	invite := len(args) == 1 && args[0] == "invite"
+	if len(args) != 0 && !forget && !invite {
 		return errors.New(usage)
 	}
 	c, err := loggedIn()
 	if err != nil {
 		return err
+	}
+	if invite {
+		g, err := openGroup(ctx, c)
+		if err != nil {
+			return err
+		}
+		return g.invitePC(ctx, os.Stdout, stderr)
 	}
 	if forget {
 		return forgetPC(ctx, c, args[1], stdout)

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -131,4 +132,13 @@ func TestOnlyALoginThatIsRefusedMeansUsed(t *testing.T) {
 			t.Errorf("%s became: %v", why, err)
 		}
 	}
+}
+
+// fetchInvitation is what join does for an invitation to one machine.
+func fetchInvitation(ctx context.Context, relay, code string) (invitation, error) {
+	text, err := fetchText(ctx, relay, code)
+	if err != nil {
+		return invitation{}, err
+	}
+	return readInvitation(text)
 }

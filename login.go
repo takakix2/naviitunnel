@@ -193,6 +193,18 @@ func logout(ctx context.Context, say io.Writer) error {
 		return err
 	}
 	c.key = key
+	g, err := holdGroup(c)
+	if err != nil {
+		return err
+	}
+	if g.held.Root != "" {
+		if err := g.sync(ctx); err != nil && !errors.Is(err, errUnknownComputer) {
+			return err
+		}
+		if err := g.logOut(ctx); err != nil && !errors.Is(err, errUnknownComputer) {
+			return err
+		}
+	}
 	// A key the relay already refuses is out of the account; only this side is left to clean.
 	gone := "/pc?pc=" + idOf(key.Public().(ed25519.PublicKey))
 	if err := c.call(ctx, http.MethodDelete, gone, nil, nil); err != nil && !errors.Is(err, errUnknownComputer) {
@@ -208,6 +220,13 @@ func logout(ctx context.Context, say io.Writer) error {
 // dropLogin takes the login out of this computer's files.
 func dropLogin(c config) error {
 	path, err := configPath()
+	if err != nil {
+		return err
+	}
+	g, err := holdGroup(c)
+	if err == nil {
+		err = g.drop()
+	}
 	if err != nil {
 		return err
 	}

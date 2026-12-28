@@ -47,18 +47,25 @@ type page struct {
 	seen       time.Time
 	loginStop  context.CancelFunc // while a login is awaited
 	loginError string
-	job        *addJob // the last machine added, or being added
+	job        *pageJob // the last one, or the one going on
 	jobs       int
 	questions  int
+	invited    *ticket // into a group, until it is accepted or not
+
+	asking sync.Mutex // held while a question is on the page
+	roster sync.Mutex // held by whoever may change what this computer holds of its group
 }
 
-// addJob is one machine being added. What is exported is shown on the page; page.mu guards it.
-type addJob struct {
+// pageJob is something that takes a while and may ask: adding a machine, or a change to the group. What is exported is shown on the page; page.mu guards it.
+type pageJob struct {
 	ID       int       `json:"id"`
+	Do       string    `json:"do"`
 	Step     string    `json:"step"`
 	Question *question `json:"question,omitempty"`
 	Done     bool      `json:"done"`
 	Name     string    `json:"name,omitempty"`
+	Commands string    `json:"commands,omitempty"` // for the one who was invited
+	Until    string    `json:"until,omitempty"`
 	Note     string    `json:"note,omitempty"`
 	Error    string    `json:"error,omitempty"`
 
@@ -68,7 +75,7 @@ type addJob struct {
 }
 
 // in is the job in the language of the page's reader.
-func (j *addJob) in(w http.ResponseWriter) *addJob {
+func (j *pageJob) in(w http.ResponseWriter) *pageJob {
 	if j == nil {
 		return nil
 	}
@@ -79,7 +86,7 @@ func (j *addJob) in(w http.ResponseWriter) *addJob {
 
 type question struct {
 	ID          int    `json:"id"`
-	Kind        string `json:"kind"` // "host" for yes or no, "secret" for anything typed
+	Kind        string `json:"kind"` // "host" for yes or no, "secret" for anything typed, "choose" for a new passphrase
 	Text        string `json:"text"`
 	Fingerprint string `json:"fingerprint,omitempty"`
 	Again       bool   `json:"again"` // the last answer was not taken
@@ -148,7 +155,7 @@ func (p *page) waitUntilClosed(ctx context.Context, every time.Duration) {
 		if !p.opened {
 			patience = pageUnopened
 		}
-		over := time.Since(p.seen) > patience && p.loginStop == nil && !p.adding()
+		over := time.Since(p.seen) > patience && p.loginStop == nil && !p.working()
 		p.mu.Unlock()
 		if over {
 			return
@@ -156,7 +163,7 @@ func (p *page) waitUntilClosed(ctx context.Context, every time.Duration) {
 	}
 }
 
-func (p *page) adding() bool { return p.job != nil && !p.job.Done }
+func (p *page) working() bool { return p.job != nil && !p.job.Done }
 
 func same(a, b string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
 
@@ -256,6 +263,16 @@ func (p *page) api(w http.ResponseWriter, r *http.Request) {
 	p.seen = time.Now()
 	p.mu.Unlock()
 	switch r.URL.Path {
+	case "/api/logout", "/api/group", "/api/join", "/api/accept": // these change the group, as the job may be doing
+		p.mu.Lock()
+		busy := p.working()
+		p.mu.Unlock()
+		if busy {
+			refuse(w, "busy", "something else is going on")
+			return
+		}
+	}
+	switch r.URL.Path {
 	case "/api/state":
 		p.state(w)
 	case "/api/account":
@@ -265,18 +282,27 @@ func (p *page) api(w http.ResponseWriter, r *http.Request) {
 	case "/api/login":
 		p.login(w)
 	case "/api/logout":
-		if err := logout(r.Context(), io.Discard); err != nil {
+		p.roster.Lock()
+		err := logout(r.Context(), io.Discard)
+		p.roster.Unlock()
+		if err != nil {
 			refuse(w, "", err.Error())
 			return
 		}
 		reply(w, struct{}{})
 	case "/api/add":
 		p.add(w, r)
+	case "/api/group":
+		p.changeGroup(w, r)
+	case "/api/join":
+		p.join(w, r)
+	case "/api/accept":
+		p.accept(w, r)
 	case "/api/answer":
 		p.answered(w, r)
 	case "/api/stop":
 		p.mu.Lock()
-		if p.adding() {
+		if p.working() {
 			p.job.stop()
 		}
 		p.mu.Unlock()
@@ -309,6 +335,7 @@ func (p *page) state(w http.ResponseWriter) {
 		"loggingIn":  p.loginStop != nil,
 		"loginError": words(w, p.loginError),
 		"job":        p.job.in(w),
+		"invited":    p.invited.shown(),
 	})
 }
 
@@ -318,6 +345,13 @@ func (p *page) account(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		reply(w, map[string]any{"machines": []known{}})
 		return
+	}
+	var of *pageGroup
+	if c.Group != "" { // before the machines, since it brings some
+		if of, err = p.groupNow(r.Context(), c); err != nil {
+			refuse(w, "", err.Error())
+			return
+		}
 	}
 	all, err := knownMachines(r.Context(), c)
 	if err != nil {
@@ -332,7 +366,7 @@ func (p *page) account(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	reply(w, map[string]any{"machines": all, "usage": u})
+	reply(w, map[string]any{"machines": all, "usage": u, "group": of})
 }
 
 // check calls a machine once. The page does it only when told to, since the machine notes each call.
@@ -456,12 +490,6 @@ func (p *page) add(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.adding() {
-		refuse(w, "busy", "a machine is being added already")
-		return
-	}
 	path, err := loginKeyPath()
 	if err == nil {
 		if _, serr := os.Stat(path); errors.Is(serr, os.ErrNotExist) {
@@ -476,31 +504,52 @@ func (p *page) add(w http.ResponseWriter, r *http.Request) {
 		refuse(w, "", err.Error())
 		return
 	}
-	ctx, stop := context.WithCancel(p.ctx)
-	p.jobs++
-	j := &addJob{ID: p.jobs, Step: stepConnecting, ctx: ctx, stop: stop, asked: map[string]bool{}}
-	p.job = j
-	go p.run(j, c, pub, o)
-	reply(w, struct{}{})
+	p.start(w, "add", stepConnecting, func(j *pageJob) error {
+		var said tail
+		name, note, err := addMachine(j.ctx, c, pub, o, io.MultiWriter(os.Stderr, &said), func(step string) {
+			p.mu.Lock()
+			j.Step = step
+			p.mu.Unlock()
+		})
+		if err != nil {
+			return errors.New(strings.TrimSpace(err.Error() + "\n" + said.String()))
+		}
+		p.mu.Lock()
+		j.Name, j.Note = name, note
+		p.mu.Unlock()
+		return nil
+	})
 }
 
-func (p *page) run(j *addJob, c config, pub string, o addOptions) {
-	defer j.stop()
-	var said tail
-	name, note, err := addMachine(j.ctx, c, pub, o, io.MultiWriter(os.Stderr, &said), func(step string) {
-		p.mu.Lock()
-		j.Step = step
-		p.mu.Unlock()
-	})
+// start does the work beside the page, one at a time. What the work sets of the job it sets under p.mu.
+func (p *page) start(w http.ResponseWriter, do, step string, work func(*pageJob) error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	j.Done, j.Question, j.Name, j.Note = true, nil, name, note
-	switch {
-	case j.ctx.Err() != nil:
-		j.Error = "stopped"
-	case err != nil:
-		j.Error = strings.TrimSpace(err.Error() + "\n" + said.String())
+	if p.working() {
+		refuse(w, "busy", "something else is going on")
+		return
 	}
+	ctx, stop := context.WithCancel(p.ctx)
+	p.jobs++
+	j := &pageJob{ID: p.jobs, Do: do, Step: step, ctx: ctx, stop: stop, asked: map[string]bool{}}
+	p.job = j
+	go func() {
+		defer stop()
+		p.roster.Lock()
+		err := work(j)
+		p.roster.Unlock()
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		j.Done, j.Question = true, nil
+		switch {
+		case err == nil:
+		case ctx.Err() != nil:
+			j.Error = "stopped"
+		default:
+			j.Error = err.Error()
+		}
+	}()
+	reply(w, struct{}{})
 }
 
 // tail keeps the end of what is written to it.
@@ -530,16 +579,21 @@ var (
 
 // ask puts a question on the page and waits for its answer.
 func (p *page) ask(ctx context.Context, prompt string) (string, error) {
+	p.asking.Lock()
+	defer p.asking.Unlock()
 	p.mu.Lock()
-	if !p.adding() {
+	if !p.working() || p.job.ctx.Err() != nil {
 		p.mu.Unlock()
 		return "", errStopped
 	}
 	j := p.job
 	p.questions++
 	q := &question{ID: p.questions, Kind: "secret", Text: strings.TrimSpace(prompt), Again: j.asked[prompt], answer: make(chan string, 1)}
-	if strings.Contains(prompt, "(yes/no") {
+	switch {
+	case strings.Contains(prompt, "(yes/no"):
 		q.Kind, q.Fingerprint = "host", hostPrint.FindString(prompt)
+	case prompt == newPassphrase:
+		q.Kind = "choose"
 	}
 	j.asked[prompt] = true
 	j.Question = q

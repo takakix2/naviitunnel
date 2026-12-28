@@ -4,6 +4,7 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -47,8 +48,16 @@ func receive(in io.Reader, out io.Writer) error {
 	if err := say(first); err != nil {
 		return err
 	}
-	if line, err := r.ReadString('\n'); err != nil || line != "go\n" {
+	next, err := r.ReadBytes('\n')
+	held, sent, rosterErr := readRosterLine(next)
+	if err == nil && sent {
+		next, err = r.ReadBytes('\n')
+	}
+	if err != nil || string(next) != "go\n" {
 		return errors.New("the other side stopped before the service was started")
+	}
+	if err := cmp.Or(rosterErr, startOver(dirIn(home), first.ID, req.Key, held)); err != nil {
+		return fail(err)
 	}
 	note, after, err := begin(home, sshd, first.User, req.Mode)
 	if err != nil {

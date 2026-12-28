@@ -28,6 +28,8 @@ type machine struct {
 	HostKey string `json:"hostKey,omitempty"`
 	// Set for a machine somebody else invited us to; then it is not in our account.
 	Guest *guestPass `json:"guest,omitempty"`
+	// It came with the group, and goes with it.
+	Group bool `json:"group,omitempty"`
 }
 
 func knownHostsPath() (string, error) {
@@ -181,6 +183,23 @@ func forget(ctx context.Context, c config, name string) error {
 		return fmt.Errorf("no machine is called %s", name)
 	}
 	// A machine that moved to another group is not ours to shut out; the name goes all the same.
+	if c.Group != "" {
+		g, err := openGroup(ctx, c)
+		if err == nil {
+			err = g.mayManage()
+		}
+		if err != nil {
+			return err
+		}
+		if _, ours := g.r.Machines[m.ID]; ours {
+			if err := g.put(ctx, g.key, rosterEntry{Do: "remove-machine", Machine: m.ID}); err != nil {
+				return err
+			}
+			if err := g.held.bring(name, m); err != nil {
+				fmt.Fprintf(stderr, "%s does not know of this yet: %v\n", name, err)
+			}
+		}
+	}
 	if err := c.setEnrolled(ctx, m.ID, false); err != nil && !errors.Is(err, errNotYours) {
 		return err
 	}

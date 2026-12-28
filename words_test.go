@@ -64,7 +64,9 @@ var elsewhere = map[string]bool{
 	"To let you in, someone there has to open it:\n\n  ~/.nlink/bin/nlink open\n\n%v":                       true,
 	"To keep it running after a reboot, run this once on that machine:\n\n  sudo loginctl enable-linger %s": true,
 	"unexpected reply": true,
-	"this one":         true,
+	"%s administrator": true, "%s member": true, "%s administrator  (you)": true, "%s member  (you)": true,
+	"%s  added %s  (not in the group: nlink pcs invite)": true,
+	"this one": true,
 	// package flag
 	"Usage of %s:": true, "%v (default %s)": true, "flag provided but not defined: %s": true, "parse error": true,
 	"flag needs an argument: %s": true, "invalid value %q for flag %s: %v": true,
@@ -82,14 +84,23 @@ var relaySays = []string{
 	"log in with Google or Apple",
 	"too many new accounts for this address this month; try again next month",
 	"that is a different account",
+	"you are in a group already: leave it first",
+	"you have machines of your own: use another account",
+	"the permit is over, or was used",
+	"there are others in the group",
+	"leave the group first",
+	"the group is full",
 }
 
 func TestEveryTranslationIsOfSomethingSaid(t *testing.T) {
 	said := literals(t)
 	worker, err := os.ReadFile("relay/worker.ts")
-	auth, _ := os.ReadFile("relay/auth.ts")
+	for _, more := range []string{"relay/auth.ts", "relay/group.ts"} {
+		b, _ := os.ReadFile(more)
+		worker = append(worker, b...)
+	}
 	for _, english := range relaySays {
-		if err == nil && !bytes.Contains(append(worker, auth...), []byte(`"`+english+`"`)) {
+		if err == nil && !bytes.Contains(worker, []byte(`"`+english+`"`)) {
 			t.Errorf("the relay does not say %q", english)
 		}
 	}
@@ -111,7 +122,10 @@ func TestJapanese(t *testing.T) {
 	for english, ja := range map[string]string{
 		"": "", "\n": "\n", "Linux box 7.0\n": "Linux box 7.0\n",
 		"nlink: this computer is not logged in\n": "nlink: この PC はログインしていません\n",
-		"Passphrase: ": "パスフレーズ: ",
+		"Passphrase: ":                           "パスフレーズ: ",
+		"  bob                  member  (you)\n": "  bob                  メンバー  （自分）\n",
+		"  boss                 administrator\n": "  boss                 管理者\n",
+		"All members of the group can log in to all of these:\n\n  db01\n  web01\n":                             "グループのメンバーは、次のすべてのマシンにログインできるようになります。\n\n  db01\n  web01\n",
 		"nlink: can't reach box: it is off, offline, or closed\n":                                               "nlink: box に接続できません。電源が切れているか、オフラインか、接続を受け付けていません\n",
 		"nlink: could not add box: relay: not your machine (403 Forbidden)":                                     "nlink: box を追加できませんでした: 中継サーバーの応答: このアカウントのマシンではありません (403 Forbidden)",
 		"nlink: " + errUnauthorized.Error():                                                                     "nlink: 接続を受け付けられません: 中継サーバーがトークンを受け付けませんでした。もう一度 nlink setup を実行してください",

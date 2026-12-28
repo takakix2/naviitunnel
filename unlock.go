@@ -92,25 +92,36 @@ func saveLoginKey(path, pass string) error {
 	return nil
 }
 
-// unlock sees to it that ssh will not have to ask for the passphrase, and returns what to add to ssh's environment.
-// Where it cannot, ssh asks by itself.
-func unlock() []string {
+// lockedKey returns where this computer's login key is and what tries a passphrase on it, if it has one.
+func lockedKey() (path string, opens func(pass string) (any, bool), locked bool) {
 	path, err := loginKeyPath()
 	if err != nil {
-		return nil
+		return "", nil, false
 	}
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil
+		return "", nil, false
 	}
 	_, err = ssh.ParseRawPrivateKey(b)
-	var locked *ssh.PassphraseMissingError
-	if !errors.As(err, &locked) {
-		return nil
-	}
-	opens := func(pass string) (any, bool) {
+	var missing *ssh.PassphraseMissingError
+	return path, func(pass string) (any, bool) {
 		key, err := ssh.ParseRawPrivateKeyWithPassphrase(b, []byte(pass))
 		return key, err == nil
+	}, errors.As(err, &missing)
+}
+
+// asksEachTime tells whether every ssh will ask for the passphrase by itself.
+func asksEachTime() bool {
+	path, opens, locked := lockedKey()
+	return locked && !remembered(path, opens)
+}
+
+// unlock sees to it that ssh will not have to ask for the passphrase, and returns what to add to ssh's environment.
+// Where it cannot, ssh asks by itself.
+func unlock() []string {
+	path, opens, locked := lockedKey()
+	if !locked {
+		return nil
 	}
 	if remembered(path, opens) {
 		return askpassEnv()

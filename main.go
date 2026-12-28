@@ -45,6 +45,11 @@ Let somebody in:
   nlink guests home                        who was invited
   nlink guests home forget alice           take them out
 
+Work with others, on all your machines:
+  nlink members invite bob                 let bob in with an account of his own
+  nlink members                            who is in your group
+  nlink members forget bob                 take him out
+
 Stop:
   nlink forget home                        take a machine out
   nlink logout                             take this computer out of your account
@@ -66,6 +71,15 @@ const usage = `usage, where you are:
   nlink list                               your machines
   nlink pcs                                after a login: the computers of your account
   nlink pcs forget NAME                    take one out, and cut its connections
+  nlink pcs invite                         let one more in, from wherever it is
+  nlink members                            after a login: your group, whose members log in to all its machines
+  nlink members invite NAME [--group TITLE] [--as YOUR-NAME] [--yes]
+                                           print what they have to run to be in it, with an account of their own
+  nlink members promote NAME               let them add machines, invite and take out others; demote NAME undoes it
+  nlink members forget NAME                take somebody out, and cut their connections
+  nlink members leave                      go out yourself
+  nlink update [NAME...]                   put this computer's version of nlink on the machines, from anywhere; it cuts
+                                           their connections. A machine that cannot be reached afterwards goes back
   nlink usage                              after a login: what went through the relay this month, and the limit
   nlink account delete                     delete your account and what the relay keeps of it
   nlink forget NAME                        shut it out of the relay, and cut its connections
@@ -73,7 +87,7 @@ const usage = `usage, where you are:
                                            print a command that lets somebody in who is not on its network, once;
                                            they see what the welcome prints there when they join
   nlink guests NAME [forget GUEST]         who was invited there; take one out, and cut their connections
-  nlink join CODE [--name NAME]            accept an invitation; "-" reads the code from stdin. No account is needed
+  nlink join CODE [--name NAME]            accept an invitation; "-" reads the code from stdin. Only one into a group needs an account
   nlink version | licenses
 
 on a machine:
@@ -94,7 +108,8 @@ after a login, enroll takes no ID: it asks for what this prints on the machine:
 // Names a machine cannot have, since  nlink NAME  would mean something else.
 var commands = []string{"setup", "add", "list", "forget", "serve", "service", "enroll", "connect", "receive", "help",
 	"open", "close", "status", "switch", "sshd", "prove", "login", "logout", "pcs", "usage", "account",
-	"config", "invite", "guests", "join", "guest", "redeem", "version", "licenses"}
+	"config", "invite", "guests", "join", "guest", "redeem", "version", "licenses", "members", "roster",
+	"update", "replace", "settle"}
 
 func run(args []string) error {
 	if len(args) > 0 { // these touch nothing
@@ -160,6 +175,19 @@ func run(args []string) error {
 		return configPage(ctx, openBrowser, stderr)
 	case "invite":
 		return invite(ctx, args[1:], os.Stdout, stderr)
+	case "members":
+		return membersCommand(ctx, args[1:], os.Stdin, stdout, stderr)
+	case "roster": // on a machine, for members
+		return rosterCommand(os.Stdin, os.Stdout)
+	case "update":
+		return updateCommand(ctx, args[1:], stdout)
+	case "replace": // on a machine, for update
+		return replace(os.Stdout)
+	case "settle":
+		if len(args) != 2 {
+			return errors.New(usage)
+		}
+		return settle(args[1], os.Stdout)
 	case "guests":
 		return guests(ctx, args[1:], stdout)
 	case "join":

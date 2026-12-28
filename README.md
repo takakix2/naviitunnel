@@ -59,7 +59,8 @@ nlink add admin@192.168.1.20 --name home
 nlink home
 ```
 
-To use another computer, install `nlink` on it, log in, and add the machine there too.
+To use another computer too, create a code under "Another computer of yours" on the page, and enter it in `nlink config`
+on that computer. It does not have to be on the network of the machines.
 
 ## Requirements
 
@@ -83,6 +84,7 @@ No root is needed on the machine. If it asks for one `sudo` command to keep runn
 | `nlink list` | List your machines |
 | `nlink forget NAME` | Remove a machine, and cut its connections |
 | `nlink pcs` | List the computers of your account |
+| `nlink update` | Update nlink on all machines to the version on this computer. This cuts their connections |
 | `nlink usage` | Show the data that went through the relay this month, and the limit |
 | `nlink help` | Show the most used commands; `nlink help all` shows every one |
 
@@ -93,7 +95,23 @@ On a system set to Japanese, `nlink` speaks Japanese at the terminal; `NLINK_LAN
 `nlink home --keep` reconnects by itself and shows the same screen again. It needs
 [berthd](https://github.com/takakix2/berthd) on the machine. `exit` ends the shell; `berth detach` leaves it running.
 
-### Inviting someone
+### Groups
+
+Make your family or your colleagues members, and they log in to all machines of the group, each with an account of their
+own. A group can have up to 6 members.
+
+<p align="center">
+  <img src="assets/members.png" width="640" alt="The members on the page: a list of them, and a form to invite one">
+</p>
+
+Create an invitation code under "Members" on the page and send it to them. They enter it in `nlink config` on their own
+computer. The first invitation starts the group, with you as its administrator. There can be any number of administrators.
+
+A member you remove can no longer log in to any of the machines, and is cut off if connected.
+
+In a terminal, use `nlink members`.
+
+### Inviting someone to one machine
 
 ```sh
 nlink invite home --name alice --for 7d

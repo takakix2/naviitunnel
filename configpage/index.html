@@ -40,11 +40,14 @@
       </div>
       <p id="loginNote" class="muted" data-t="loginNote" hidden></p>
       <p id="loginError" class="error" role="alert" hidden></p>
+      <p id="logoutError" class="error" role="alert" hidden></p>
       <button id="login" class="main next" hidden>
         <span data-t="login"></span>
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
     </section>
+
+    <div id="elseWork"></div>
 
     <section id="machinesPart" hidden>
       <div class="row"><h2 data-t="machines"></h2><button id="check" data-t="check" hidden></button></div>
@@ -56,10 +59,25 @@
     <section id="addPart" hidden>
       <h2 data-t="add"></h2>
       <p class="muted" data-t="addNote"></p>
-      <div id="outcome" class="outcome" role="status" hidden>
-        <strong id="outcomeText"></strong>
-        <div id="result"></div>
-        <pre id="jobError"></pre>
+      <div id="addWork">
+        <div id="work">
+          <div id="outcome" class="outcome" role="status" hidden>
+            <strong id="outcomeText"></strong>
+            <div id="result"></div>
+            <pre id="jobError"></pre>
+          </div>
+          <div id="job" aria-live="polite" hidden>
+            <p id="step"></p>
+            <form id="question" hidden>
+              <p id="qText"></p>
+              <code id="qPrint" class="print"></code>
+              <p id="qHint" class="muted"></p>
+              <input id="qAnswer" type="password" autocomplete="off">
+              <input id="qAgain" type="password" autocomplete="off" hidden>
+            </form>
+            <div class="buttons"><button id="qYes" class="main" form="question" hidden></button><button id="stop" data-t="stop"></button></div>
+          </div>
+        </div>
       </div>
       <form id="form" autocomplete="off">
         <div class="fields">
@@ -83,16 +101,50 @@
         <p id="formError" class="error" role="alert" hidden></p>
         <button class="main" data-t="addButton"></button>
       </form>
-      <div id="job" aria-live="polite" hidden>
-        <p id="step"></p>
-        <form id="question" hidden>
-          <p id="qText"></p>
-          <code id="qPrint" class="print"></code>
-          <p id="qHint" class="muted"></p>
-          <input id="qAnswer" type="password" autocomplete="off">
-        </form>
-        <div class="buttons"><button id="qYes" class="main" form="question" hidden></button><button id="stop" data-t="stop"></button></div>
+    </section>
+
+    <section id="membersPart" hidden>
+      <div class="row"><h2 data-t="members"></h2><span><strong id="groupTitle"></strong> <span id="count" class="muted"></span></span></div>
+      <p class="muted" data-t="membersNote"></p>
+      <ul id="members"></ul>
+      <p id="oneAdmin" class="muted" data-t="oneAdmin" hidden></p>
+      <div id="membersWork"></div>
+      <p id="full" class="muted" hidden></p>
+      <form id="inviteForm" autocomplete="off" hidden>
+        <h3 data-t="invite"></h3>
+        <div class="fields">
+          <label><span data-t="memberName"></span><input name="name" placeholder="bob" autocapitalize="none" spellcheck="false" required></label>
+          <label id="titleField"><span data-t="groupName"></span><input name="title" maxlength="60"></label>
+          <label id="meField"><span data-t="myName"></span><input name="me" autocapitalize="none" spellcheck="false" required></label>
+        </div>
+        <div id="opens" class="outcome" hidden><strong data-t="opens"></strong><div id="opensList"></div><p class="muted" data-t="opensNote"></p></div>
+        <p id="inviteError" class="error" role="alert" hidden></p>
+        <button class="main" data-t="inviteButton"></button>
+      </form>
+    </section>
+
+    <section id="pcPart" hidden>
+      <h2 data-t="pcAdd"></h2>
+      <p class="muted" data-t="pcAddNote"></p>
+      <div id="pcWork"></div>
+      <p id="pcError" class="error" role="alert" hidden></p>
+      <button id="pcButton" data-t="pcButton"></button>
+    </section>
+
+    <section id="codePart" hidden>
+      <h2 data-t="code"></h2>
+      <p id="notIn" data-t="notIn" hidden></p>
+      <p class="muted" data-t="codeNote"></p>
+      <div id="codeWork"></div>
+      <form id="codeForm" class="inline" autocomplete="off">
+        <input name="code" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" autocapitalize="characters" spellcheck="false" required>
+        <button data-t="codeButton"></button>
+      </form>
+      <div id="invited" class="outcome" hidden>
+        <p id="invitedText"></p>
+        <div class="buttons"><button id="acceptYes" class="main" data-t="accept"></button><button id="acceptNo" data-t="stop"></button></div>
       </div>
+      <p id="codeError" class="error" role="alert" hidden></p>
     </section>
   </div>
 </main>

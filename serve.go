@@ -38,6 +38,7 @@ type opening struct {
 	Open   string `json:"open"`   // the connection's number
 	Direct bool   `json:"direct"` // the caller can do without the relay
 	Guest  bool   `json:"guest"`
+	Roster int    `json:"roster"` // in place of a caller: the group's roster has this many entries now
 }
 
 // handle joins one caller to sshd until either ends.
@@ -68,6 +69,11 @@ func handle(ctx context.Context, c config, id string, call opening, to string) {
 		}
 		onDirect(port)
 	})
+	watching, stop := context.WithCancel(ctx)
+	defer stop()
+	if dir, err := linkDir(); err == nil {
+		go cutWhenRemoved(watching, dir, port, func() { tcp.Close() })
+	}
 	sent, got := make(chan error, 1), make(chan string, 1)
 	go func() { _, err := io.Copy(l, tcp); sent <- err }()
 	go func() { got <- toSSHD(tcp, l) }()
@@ -153,6 +159,7 @@ func waitOnce(ctx context.Context, c config, key ed25519.PrivateKey, to string) 
 	defer cancel()
 	var slept atomic.Bool
 	go keepAlive(ctx2, ws, &slept)
+	go fetchRoster(ctx2, c, key)
 	for {
 		// A pong arrives for every ping, so silence this long means the socket is dead (sleep, a changed network).
 		rctx, rcancel := context.WithTimeout(ctx2, 70*time.Second)
@@ -168,8 +175,14 @@ func waitOnce(ctx context.Context, c config, key ed25519.PrivateKey, to string) 
 			continue
 		}
 		var m opening
-		if json.Unmarshal(msg, &m) == nil && m.Open != "" {
+		if json.Unmarshal(msg, &m) != nil {
+			continue
+		}
+		if m.Open != "" {
 			go handle(ctx, c, id, m, to)
+		}
+		if m.Roster > 0 {
+			go fetchRoster(ctx2, c, key)
 		}
 	}
 }

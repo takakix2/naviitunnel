@@ -36,7 +36,8 @@ type event struct {
 	Port  string // pairs a logout, and a direct, with its login
 	Why   string // for disconnected and reconnected, and for a logout that was not the user's doing
 
-	Direct bool // of a login: it went over to a direct connection
+	Direct bool   // of a login: it went over to a direct connection
+	Key    string // of a login: the fingerprint
 }
 
 var kinds = map[string]string{
@@ -59,10 +60,11 @@ type rheonEvent struct {
 	Port   string    `json:"port,omitempty"`
 	Why    string    `json:"why,omitempty"`
 	Direct bool      `json:"direct,omitempty"`
+	Key    string    `json:"key,omitempty"`
 }
 
 func (e event) MarshalJSON() ([]byte, error) {
-	return json.Marshal(rheonEvent{1, "nlink", kinds[e.What], e.What, e.At, e.By, e.Until, e.Port, e.Why, e.Direct})
+	return json.Marshal(rheonEvent{1, "nlink", kinds[e.What], e.What, e.At, e.By, e.Until, e.Port, e.Why, e.Direct, e.Key})
 }
 
 // UnmarshalJSON also reads the lines written before the record was Rheon's, which had "at" and "what".
@@ -75,7 +77,7 @@ func (e *event) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, &line); err != nil {
 		return err
 	}
-	*e = event{At: line.TS, What: line.Event, By: line.By, Until: line.Until, Port: line.Port, Why: line.Why, Direct: line.Direct}
+	*e = event{At: line.TS, What: line.Event, By: line.By, Until: line.Until, Port: line.Port, Why: line.Why, Direct: line.Direct, Key: line.Key}
 	if line.What != "" {
 		e.At, e.What = line.At, line.What
 	}
@@ -206,6 +208,21 @@ func recent(dir string, n int) []event {
 	return all[max(0, len(all)-n):]
 }
 
+// keyOnPort is the fingerprint of the key that logged in from port since then, or "".
+func keyOnPort(dir, port string, since time.Time) string {
+	key := ""
+	for _, path := range recordFiles(dir) {
+		b, _ := os.ReadFile(path)
+		for line := range bytes.Lines(b) {
+			var e event
+			if json.Unmarshal(line, &e) == nil && e.What == "login" && e.Port == port && !e.At.Before(since.Truncate(time.Second)) {
+				key = e.Key
+			}
+		}
+	}
+	return key
+}
+
 // refused is a connection that named a user and did not get in. One that only looks and leaves names none.
 var refused = regexp.MustCompile(`(?:Connection closed by|Disconnected from|Disconnecting) (?:authenticating|invalid) user (\S{1,64})\S* 127\.0\.0\.1 port (\d+)`)
 
@@ -228,7 +245,7 @@ func (w *loginWatcher) Write(b []byte) (int, error) {
 		}
 		w.rest = rest
 		if m := accepted.FindSubmatch(line); m != nil {
-			record(w.dir, event{What: "login", By: keyOwner(w.dir, string(m[2])), Port: string(m[1])})
+			record(w.dir, event{What: "login", By: keyOwner(w.dir, string(m[2])), Port: string(m[1]), Key: string(m[2])})
 		} else if m := refused.FindSubmatch(line); m != nil && !ownProbe(w.dir, string(m[2])) {
 			record(w.dir, event{What: "refused", By: string(m[1]), Port: string(m[2])})
 		}

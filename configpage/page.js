@@ -26,13 +26,35 @@ const words = {
     secretHint: "SSH 接続にのみ使用し、保存しません。", wrong: "認証に失敗しました。もう一度入力してください。", send: "続行",
     added: "{0} を追加しました。ターミナルで次のコマンドを実行すると接続できます。", stopped: "キャンセルしました。", failed: "追加に失敗しました。",
     copy: "コピー", copied: "コピーしました", yes: "接続可能", no: "応答なし", checkingOne: "確認中…",
-    guest: "招待されたマシン（有効期限: {0}）", notHere: "この PC からは未設定です。マシンと同じネットワークで追加してください。",
+    guest: "招待されたマシン（有効期限: {0}）", notHere: "この PC からは未設定です。",
     notInAccount: "アカウント未登録", other: "アカウントでの表示名: {0}",
     usage: "今月の使用量: {0} / {1}", usageNoLimit: "今月の使用量: {0}", over: "上限に達しました。中継サーバー経由の接続は約 20 MB で切断されます。",
     bad_user: "ユーザー名の形式が正しくありません。", bad_host: "アドレスまたはポート番号の形式が正しくありません。",
     bad_name: "表示名に使用できるのは a-z、0-9、「.」「_」「-」です。nlink のコマンドと同じ名前は使用できません。",
-    bad_busy: "別のマシンを追加中です。", bad_nossh: "この PC に SSH クライアントがインストールされていません。",
+    bad_busy: "ほかの処理を実行中です。", bad_nossh: "この PC に SSH クライアントがインストールされていません。",
     bad_oldssh: "この PC の SSH クライアントは古いため、この画面からは追加できません。ターミナルで次のコマンドを実行してください。",
+    working: "処理しています…", chooseText: "この PC 用の SSH 鍵を作成します。パスフレーズを設定してください。",
+    chooseHint: "省略もできますが、その場合、この PC を使える人は誰でもすべてのマシンに接続できます。",
+    members: "メンバー", membersNote: "メンバーは、それぞれ自分のアカウントで、グループのすべてのマシンにログインできます。",
+    admin: "管理者", member: "メンバー", you: "自分", promote: "管理者にする", demote: "管理者から外す", forget: "グループから外す", leave: "グループから抜ける",
+    twice: "もう一度押すと実行します",
+    oneAdmin: "管理者が 1 人だけです。その人の PC が使えなくなると、グループを変更できなくなります。もう 1 人を管理者にすることをおすすめします。",
+    count: "{0} / {1} 人", full: "メンバーは {0} 人までです。新しい人を招待するには、先に誰かをグループから外してください。",
+    invite: "メンバーの招待", memberName: "招待する人の名前", groupName: "グループ名（会社名など）", myName: "自分の名前", inviteButton: "招待コードを作成",
+    opens: "次のマシンに、すべてのメンバーがログインできるようになります。", opensNote: "見せたくないマシンがある場合は、グループ用に別のアカウントを使用してください。",
+    bad_opens: "マシンの一覧が変わりました。内容を確認して、もう一度実行してください。",
+    pcAdd: "自分の別の PC", pcAddNote: "別の PC からも、すべてのマシンにログインできるようにします。マシンと同じネットワークにいる必要はありません。", pcButton: "コードを作成",
+    code: "招待コードの入力", codeNote: "ほかの人から受け取ったコード、または自分の別の PC で作成したコードを入力してください。", codeButton: "次へ", accept: "参加する",
+    notIn: "このアカウントはグループに参加していますが、この PC はまだ追加されていません。追加済みの PC の「自分の別の PC」でコードを作成し、ここに入力してください。",
+    invited: "グループ「{0}」に、{1} として招待されています。グループの管理者は、あなたをグループから外すことができます。",
+    done_invite: "{0} さんの招待コードを作成しました。{1} までに、{0} さんの PC で次のコマンドを実行してもらってください。",
+    done_pc: "コードを作成しました。{1} までに、追加する PC で次のコマンドを実行してください。",
+    install: "コードは、コマンドの代わりに nlink config の画面でも入力できます。\nnlink のインストール方法: https://tunnel.navii.online",
+    done_promote: "{0} を管理者にしました。", done_demote: "{0} を管理者から外しました。",
+    done_forget: "{0} をグループから外し、接続を切断しました。マシンに残されたプログラムや、マシン自体の SSH に登録された鍵は残っています。必要に応じて削除してください。",
+    done_leave: "グループ「{0}」から抜けました。", done_join: "グループ「{0}」に参加しました。使用できるマシンは「登録済みのマシン」に表示されます。",
+    done_guest: "{0} に {1} までログインできます。ターミナルで次のコマンドを実行すると接続できます。",
+    failedWork: "処理に失敗しました。",
     closed: "nlink config は終了しました。再度使用するには、ターミナルで nlink config を実行してください。",
     elsewhere: "この画面を開くには、ターミナルで nlink config を実行してください。",
   },
@@ -60,13 +82,35 @@ const words = {
     secretHint: "Used only for the SSH connection, and not saved.", wrong: "Authentication failed. Please try again.", send: "Continue",
     added: "{0} was added. Run this command in a terminal to connect:", stopped: "Cancelled.", failed: "The machine could not be added.",
     copy: "Copy", copied: "Copied", yes: "Available", no: "No response", checkingOne: "Checking…",
-    guest: "Shared with you (until {0})", notHere: "Not set up on this computer. Add it on the machine's own network.",
+    guest: "Shared with you (until {0})", notHere: "Not set up on this computer.",
     notInAccount: "Not in your account", other: "Name in your account: {0}",
     usage: "Used this month: {0} / {1}", usageNoLimit: "Used this month: {0}", over: "The limit is reached. Connections through the relay end after about 20 MB.",
     bad_user: "Invalid user name.", bad_host: "Invalid address or port.",
     bad_name: "A name can contain a-z, 0-9, \".\", \"_\" and \"-\", and cannot be an nlink command.",
-    bad_busy: "Another machine is being added.", bad_nossh: "No SSH client is installed on this computer.",
+    bad_busy: "Something else is in progress.", bad_nossh: "No SSH client is installed on this computer.",
     bad_oldssh: "The SSH client on this computer is too old for this page. Run this command in a terminal:",
+    working: "Working…", chooseText: "An SSH key is created for this computer. Choose a passphrase for it.",
+    chooseHint: "You can leave it empty, but then anyone who can use this computer can connect to all your machines.",
+    members: "Members", membersNote: "Members log in to all machines of the group, each with an account of their own.",
+    admin: "Administrator", member: "Member", you: "you", promote: "Make administrator", demote: "Remove as administrator", forget: "Remove from group", leave: "Leave group",
+    twice: "Press again to confirm",
+    oneAdmin: "There is only one administrator. If they lose their computer, nobody can change the group. Consider making another member an administrator.",
+    count: "{0} of {1}", full: "A group can have up to {0} members. To invite someone new, remove another member first.",
+    invite: "Invite a member", memberName: "Name of the new member", groupName: "Group name, such as your company", myName: "Your name", inviteButton: "Create invitation code",
+    opens: "All members will be able to log in to these machines:", opensNote: "If some of them are not for the others, use another account for the group.",
+    bad_opens: "The list of machines has changed. Check it and try again.",
+    pcAdd: "Another computer of yours", pcAddNote: "Log in to all machines from another computer too. It does not have to be on their network.", pcButton: "Create code",
+    code: "Enter an invitation code", codeNote: "Enter a code that somebody sent you, or one that you created on another computer of yours.", codeButton: "Next", accept: "Join",
+    notIn: "Your account is in a group, but this computer has not been added yet. Create a code under \"Another computer of yours\" on one that has, and enter it here.",
+    invited: "You are invited into the group {0}, as {1}. Its administrators can remove you from it.",
+    done_invite: "The invitation code for {0} was created. Ask them to run these commands on their computer before {1}:",
+    done_pc: "The code was created. Run these commands on the other computer before {1}:",
+    install: "The code can also be entered on the page of nlink config.\nHow to install nlink: https://tunnel.navii.online/en/",
+    done_promote: "{0} is an administrator now.", done_demote: "{0} is not an administrator any more.",
+    done_forget: "{0} was removed from the group, and their connections were cut. Programs they left on the machines, and keys they added to the machines' own SSH, are still there. Remove them if necessary.",
+    done_leave: "You left the group {0}.", done_join: "You joined the group {0}. Its machines are listed under Machines.",
+    done_guest: "You can log in to {0} until {1}. Run this command in a terminal to connect:",
+    failedWork: "That did not work.",
     closed: "nlink config has ended. Run nlink config in a terminal to open it again.",
     elsewhere: "Run nlink config in a terminal to open this page.",
   },
@@ -87,7 +131,8 @@ const help = {
     answers: [
       ["マシンが「応答なし」になる", "マシンの電源とインターネット接続を確認してください。nlink open で受け付けるように設定したマシンは、マシン側で nlink open を実行するまで接続できません。"],
       ["マシンを追加できない", "同じネットワークに接続し、この PC のターミナルで「ssh ユーザー名@アドレス」を実行してログインできるか確認してください。ログインできない場合は、マシンの SSH サーバーが動作しているか確認してください。Ubuntu では sudo apt install openssh-server でインストールできます。"],
-      ["「この PC からは未設定です」と表示される", "別の PC で追加したマシンです。この PC からも接続するには、マシンと同じネットワークで、この画面からもう一度追加してください。"],
+      ["「この PC からは未設定です」と表示される", "別の PC で追加したマシンです。この PC からも接続するには、その PC の「自分の別の PC」でコードを作成し、この PC で入力してください。"],
+      ["メンバーがグループを抜けたら", "「グループから外す」を実行すると、その人はすべてのマシンに接続できなくなり、接続中の場合は切断されます。電源が入っていないマシンには、次につながったときに反映されます。"],
       ["マシンの IP アドレスがわからない", "マシン側で hostname -I を実行すると表示されます。"],
       ["マシンや PC の IP アドレスが変わった", "設定は不要です。IP アドレスは追加するときにだけ使用します。"],
     ],
@@ -106,7 +151,8 @@ const help = {
     answers: [
       ["A machine shows \"No response\"", "Check that it is on and connected to the internet. A machine set to be opened with nlink open accepts no connections until that is run on it."],
       ["A machine cannot be added", "Join the same network and check that you can log in with \"ssh USER@ADDRESS\" in a terminal on this computer. If not, check that the machine's SSH server is running. On Ubuntu, sudo apt install openssh-server installs it."],
-      ["\"Not set up on this computer\" is shown", "The machine was added on another computer. To connect from this one too, add it again on this page, on the same network as the machine."],
+      ["\"Not set up on this computer\" is shown", "The machine was added on another computer. To connect from this one too, create a code under \"Another computer of yours\" there, and enter it here."],
+      ["Someone leaves the team", "Use \"Remove from group\". They can no longer connect to any machine, and open connections are cut. A machine that is off follows when it is back."],
       ["The machine's IP address is not known", "Run hostname -I on the machine to see it."],
       ["The IP address of a machine or a computer changed", "There is nothing to set. The address is used only while a machine is added."],
     ],
@@ -115,7 +161,7 @@ const help = {
 // A choice is kept in a cookie: the page has another port each time, and only cookies are shared between ports.
 const chosen = /(?:^|; )nlink-lang=(ja|en)/.exec(document.cookie);
 let lang = chosen ? chosen[1] : (navigator.language || "").toLowerCase().startsWith("ja") ? "ja" : "en";
-const t = (key, ...fill) => fill.reduce((s, v, i) => s.replace("{" + i + "}", v), words[lang][key]);
+const t = (key, ...fill) => fill.reduce((s, v, i) => s.replaceAll("{" + i + "}", () => v), words[lang][key]);
 const $ = (id) => document.getElementById(id);
 const show = (id, on) => { $(id).hidden = !on; };
 const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; show(id, text !== ""); };
@@ -234,6 +280,7 @@ async function account() {
     got = await api("account");
   } catch (e) {
     if (e.code !== "closed") put("accountError", e.message);
+    if (!group) show("addPart", true);
     return;
   }
   const list = $("machines");
@@ -266,7 +313,117 @@ async function account() {
     if (u.limit !== null && u.used > u.limit) text += " " + t("over");
   }
   put("usage", text);
+  drawGroup(got.group, got.machines.some((m) => m.enter));
 }
+
+let group = null;
+
+// twice makes a button that acts only when it is pressed again within a few seconds.
+function twice(word, act) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = t(word);
+  let until = 0;
+  button.onclick = () => {
+    if (Date.now() < until) {
+      if (Date.now() > until - 3500) act(); // else it was a double click
+      return;
+    }
+    until = Date.now() + 4000;
+    button.textContent = t("twice");
+    setTimeout(() => { button.textContent = t(word); }, 4000);
+  };
+  return button;
+}
+
+async function change(what, error) {
+  put(error, "");
+  try {
+    await api("group", what);
+    if (what.do === "invite") $("inviteForm").elements.name.value = "";
+  } catch (e) {
+    put(error, words[lang]["bad_" + e.code] || e.message);
+    if (e.code === "opens") account();
+  }
+  refresh();
+}
+
+function memberRow(m, g) {
+  const li = document.createElement("li");
+  const what = document.createElement("div");
+  what.className = "what";
+  const name = document.createElement("strong");
+  name.textContent = m.name;
+  const role = document.createElement("div");
+  role.className = "muted";
+  role.textContent = t(m.admin ? "admin" : "member") + (m.you ? " (" + t("you") + ")" : "");
+  what.append(name, role);
+  li.append(what);
+  const can = (word) => li.append(twice(word, () => change({ do: word, name: m.name }, "inviteError")));
+  const lastAdmin = m.admin && g.members.filter((o) => o.admin).length === 1;
+  if (g.admin && !lastAdmin) can(m.admin ? "demote" : "promote");
+  if (g.admin && !m.you) can("forget");
+  if (m.you && !lastAdmin) can("leave");
+  return li;
+}
+
+function drawGroup(g, hasMachines) {
+  group = g || null;
+  const on = Boolean(g) && !g.notIn;
+  show("membersPart", on && (g.several || hasMachines));
+  show("pcPart", on && (g.several || hasMachines));
+  show("codePart", Boolean(g) && !g.several);
+  show("notIn", Boolean(g) && g.notIn);
+  show("addPart", !g || g.admin);
+  if (!g) return;
+  // Whoever comes with a code should not have to look for it.
+  if (!g.several && (g.notIn || !hasMachines)) $("addPart").before($("codePart"));
+  else $("pcPart").after($("codePart"));
+  $("groupTitle").textContent = g.title;
+  $("members").replaceChildren(...g.members.map((m) => memberRow(m, g)));
+  show("oneAdmin", g.admin && g.members.length > 1 && g.members.filter((m) => m.admin).length === 1);
+  const full = g.most > 0 && g.members.length >= g.most;
+  put("count", g.several && g.most > 0 ? t("count", g.members.length, g.most) : "");
+  put("full", g.admin && full ? t("full", g.most) : "");
+  show("inviteForm", g.admin && !full);
+  const f = $("inviteForm").elements;
+  // Alone in a group, as after adding another computer, one has not been asked for its name yet.
+  $("titleField").hidden = g.members.length > 1;
+  $("meField").hidden = g.several;
+  f.me.required = !g.several;
+  if (g.several && !f.title.value) f.title.value = g.title;
+  if (!f.me.value) f.me.value = g.me;
+  $("opensList").textContent = g.opens.join(", ");
+  show("opens", g.opens.length > 0);
+}
+
+$("inviteForm").onsubmit = (event) => {
+  event.preventDefault();
+  const f = $("inviteForm").elements;
+  change({
+    do: "invite", name: f.name.value.trim(), title: group.members.length > 1 ? "" : f.title.value.trim(), me: f.me.value.trim() || group.me, opens: group.opens,
+  }, "inviteError");
+};
+
+$("pcButton").onclick = () => change({ do: "pc" }, "pcError");
+
+$("codeForm").onsubmit = async (event) => {
+  event.preventDefault();
+  const input = $("codeForm").elements.code;
+  put("codeError", "");
+  try {
+    await api("join", { code: input.value });
+    input.value = "";
+  } catch (e) { put("codeError", words[lang]["bad_" + e.code] || e.message); }
+  refresh();
+};
+
+async function accept(yes) {
+  try { await api("accept", { yes }); } catch (e) { put("codeError", words[lang]["bad_" + e.code] || e.message); }
+  refresh();
+}
+$("acceptYes").onclick = () => accept(true);
+$("acceptNo").onclick = () => accept(false);
 
 $("check").onclick = async () => {
   $("check").disabled = true;
@@ -301,8 +458,10 @@ $("logout").onclick = async () => {
     return;
   }
   sure = 0;
-  try { await api("logout"); } catch (e) { put("loginError", e.message); }
-  refresh();
+  let why = "";
+  try { await api("logout"); } catch (e) { why = words[lang]["bad_" + e.code] || e.message; }
+  await refresh();
+  put("logoutError", why);
 };
 
 $("form").onsubmit = async (event) => {
@@ -338,8 +497,13 @@ $("question").onsubmit = async (event) => {
   event.preventDefault();
   const q = state.job && state.job.question;
   if (!q) return;
+  if (q.kind === "choose" && $("qAnswer").value !== $("qAgain").value) {
+    $("qHint").textContent = t("passDiffer");
+    $("qHint").className = "error";
+    return;
+  }
   const answer = q.kind === "host" ? "yes" : $("qAnswer").value;
-  $("qAnswer").value = "";
+  $("qAnswer").value = $("qAgain").value = "";
   try { await api("answer", { id: q.id, answer }); } catch { /* it is over; the next refresh shows so */ }
   refresh();
 };
@@ -350,11 +514,20 @@ $("stop").onclick = async () => {
 };
 let asked = 0, outcomeOf = 0, wasDone = true, wasLogged = null;
 
+// Where a job is shown: with what started it.
+const place = { add: "addWork", pc: "pcWork", join: "codeWork", guest: "codeWork" };
+
 function drawJob(j) {
   const running = Boolean(j) && !j.done;
   show("job", running);
   show("form", !running);
+  for (const b of document.querySelectorAll("#membersPart button, #pcButton, #codePart button")) {
+    if (!$("work").contains(b)) b.disabled = running;
+  }
   if (!j) return;
+  let at = place[j.do] || "membersWork";
+  if ($(at).closest("section").hidden) at = "elseWork"; // such as after a leave
+  if (!$(at).contains($("work"))) $(at).append($("work"));
   if (j.done) {
     drawOutcome(j);
     return;
@@ -366,15 +539,20 @@ function drawJob(j) {
   if (q && (q.id !== asked || redraw)) {
     if (q.id !== asked) $("qAnswer").value = "";
     asked = q.id;
-    const host = q.kind === "host";
+    const host = q.kind === "host", choose = q.kind === "choose";
     const forKey = /passphrase/i.test(q.text);
     const password = /password/i.test(q.text);
-    $("qText").textContent = host ? t("hostText") : forKey ? t("keyText") : password ? t("passwordText") : q.text;
+    $("qText").textContent = host ? t("hostText") : choose ? t("chooseText") : forKey ? t("keyText") : password ? t("passwordText") : q.text;
     put("qPrint", host ? q.fingerprint || q.text : "");
-    $("qHint").textContent = host ? t("hostHint") : q.again ? t("wrong") : t("secretHint");
+    $("qHint").textContent = host ? t("hostHint") : choose ? t("chooseHint") : q.again ? t("wrong") : t("secretHint");
     $("qHint").className = q.again ? "error" : "muted";
     $("qHint").style.whiteSpace = "pre-wrap";
     show("qAnswer", !host);
+    show("qAgain", choose);
+    if (choose) $("qAgain").value = "";
+    $("qAnswer").placeholder = choose ? t("pass") : "";
+    $("qAgain").placeholder = t("pass2");
+    $("qAgain").setAttribute("aria-label", t("pass2"));
     $("qAnswer").setAttribute("aria-label", $("qText").textContent);
     $("qYes").textContent = host ? t("hostYes") : t("send");
     if (!host) $("qAnswer").focus();
@@ -388,18 +566,26 @@ function drawOutcome(j) {
   if (again && (!redraw || $("outcome").hidden)) return;
   outcomeOf = j.id;
   const failed = Boolean(j.error);
-  $("outcomeText").textContent = !failed ? t("added", j.name) : j.error === "stopped" ? t("stopped") : t("failed");
+  $("outcomeText").textContent = j.error === "stopped" ? t("stopped")
+    : failed ? t(j.do === "add" ? "failed" : "failedWork") : j.do === "add" ? t("added", j.name) : t("done_" + j.do, j.name, j.until);
   $("outcome").className = failed ? "outcome bad" : "outcome";
   $("result").replaceChildren();
   put("jobError", failed && j.error !== "stopped" ? j.error : "");
   if (!failed) {
-    $("result").append(command("nlink " + j.name));
+    if (j.do === "add" || j.do === "guest") $("result").append(command("nlink " + j.name));
+    if (j.commands) {
+      $("result").append(command(j.commands));
+      const p = document.createElement("p");
+      p.className = "muted";
+      p.textContent = t("install");
+      $("result").append(p);
+    }
     if (j.note) {
       const p = document.createElement("p");
       p.textContent = j.note;
       $("result").append(p);
     }
-    if (!again) $("form").reset();
+    if (!again && j.do === "add") $("form").reset();
   }
   show("outcome", true);
 }
@@ -414,7 +600,10 @@ function draw() {
   show("logout", s.loggedIn);
   put("loginError", s.loginError ? t("loginFailed") + "\n" + s.loginError : "");
   show("machinesPart", ready);
-  show("addPart", ready);
+  if (!ready) for (const id of ["addPart", "membersPart", "pcPart", "codePart"]) show(id, false);
+  show("invited", Boolean(s.invited));
+  show("codeForm", !s.invited && !(s.job && !s.job.done && place[s.job.do] === "codeWork"));
+  if (s.invited) $("invitedText").textContent = t("invited", s.invited.title, s.invited.name);
   show("newKey", !s.hasKey);
   drawJob(s.job);
   const done = !s.job || s.job.done;

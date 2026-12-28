@@ -64,3 +64,11 @@ code { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; f
 .outcome { margin: 12px 0; padding: 12px 16px; border-left: 4px solid var(--accent); border-radius: 6px; background: var(--bg); }
 .outcome.bad { border-color: var(--error); }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+h3 { margin: 20px 0 0; font-size: 15px; }
+.command code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.inline { display: flex; gap: 8px; margin-top: 12px; }
+#qAgain, #pcButton { margin-top: 8px; }
+#opensList { overflow-wrap: anywhere; }
+.outcome p { white-space: pre-wrap; }
+.inline button { white-space: nowrap; }
+#inviteForm label, .inline input { max-width: 320px; }

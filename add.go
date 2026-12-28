@@ -28,7 +28,8 @@ import (
 //	size, then the program              ──▶  saved, then run as  nlink receive
 //	addRequest                          ──▶
 //	                                    ◀──  addReply: id, host key, user
-//	(enrolled at the relay)  "go"       ──▶  the service starts
+//	(enrolled at the relay)  "roster "… ──▶  only in a group of several: whom to let in
+//	                         "go"       ──▶  the service starts
 //	                                    ◀──  addReply: done
 //	(one login through the relay, as a check)
 //	end of input                        ──▶  a machine with a switch closes again
@@ -239,6 +240,16 @@ func readReply(r *bufio.Reader) (addReply, error) {
 
 // addOver is this side of the exchange. It returns the name the machine was given, and what is left to do there by hand.
 func addOver(ctx context.Context, c config, name string, request addRequest, in io.Writer, out io.Reader, program func(arch string) ([]byte, error)) (string, string, error) {
+	var g *group
+	if c.Group != "" {
+		var err error
+		if g, err = openGroup(ctx, c); err == nil {
+			err = g.mayManage()
+		}
+		if err != nil {
+			return "", "", err
+		}
+	}
 	r := bufio.NewReader(out)
 	system, arch, host, err := readBanner(r)
 	if err != nil {
@@ -289,6 +300,11 @@ func addOver(ctx context.Context, c config, name string, request addRequest, in 
 	m := machine{ID: got.ID, User: got.User, HostKey: got.HostKey}
 	if err := enrollMachine(ctx, c, name, m, got.Proof); err != nil {
 		return "", "", err
+	}
+	if g != nil {
+		if err := g.sendRoster(ctx, name, m, in); err != nil {
+			return "", "", err
+		}
 	}
 	if _, err := io.WriteString(in, "go\n"); err != nil {
 		return "", "", err

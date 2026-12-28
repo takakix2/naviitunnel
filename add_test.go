@@ -19,7 +19,7 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-func testPub(t *testing.T) string {
+func testPub(t testing.TB) string {
 	t.Helper()
 	k, err := ssh.NewPublicKey(testKey(t).Public())
 	if err != nil {

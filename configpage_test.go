@@ -118,6 +118,8 @@ func TestPageLogin(t *testing.T) {
 			io.WriteString(w, `[{"id":"`+strings.Repeat("a", 64)+`","name":"home"}]`)
 		case "/usage":
 			io.WriteString(w, `{"used":5,"limit":null}`)
+		case "/roster":
+			http.NotFound(w, r) // a relay from before there were groups
 		}
 	}))
 	defer relay.Close()
@@ -237,7 +239,7 @@ func TestRealSSHAsksOnThePage(t *testing.T) {
 				ctx, stop := context.WithTimeout(p.ctx, 30*time.Second)
 				defer stop()
 				p.mu.Lock()
-				p.job = &addJob{ctx: ctx, stop: stop, asked: map[string]bool{}}
+				p.job = &pageJob{ctx: ctx, stop: stop, asked: map[string]bool{}}
 				p.mu.Unlock()
 				cmd := exec.CommandContext(ctx, program, "-F", "none", "-T", "-p", strconv.Itoa(port),
 					"-o", "UserKnownHostsFile="+sshPath(dir+"/known"), "-o", "GlobalKnownHostsFile="+sshPath(dir+"/none"),

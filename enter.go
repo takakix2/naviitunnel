@@ -104,6 +104,16 @@ func enter(ctx context.Context, name string, args []string) error {
 		return err
 	}
 	m, ok := all[name]
+	if !ok { // somebody else may have added it to the group just now
+		if c, err := loggedIn(); err == nil {
+			if _, err := openGroup(ctx, c); err == nil {
+				if all, err = loadMachines(); err != nil {
+					return err
+				}
+				m, ok = all[name]
+			}
+		}
+	}
 	if !ok {
 		return fmt.Errorf("no machine is called %s. See  nlink list  and  nlink help", name)
 	}
