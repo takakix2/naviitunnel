@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NaviiTunnel</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="page.css">
+<script src="page.js" defer></script>
+</head>
+<body>
+<header>
+  <img src="icon.svg" alt="" width="28" height="28">
+  <h1>NaviiTunnel</h1>
+  <div id="lang" role="group" aria-label="Language">
+    <button lang="ja" data-lang="ja">日本語</button>
+    <button lang="en" data-lang="en">English</button>
+  </div>
+  <button id="helpButton" aria-controls="help" aria-expanded="false" data-t="help" hidden></button>
+</header>
+<main>
+  <p id="gone" class="notice" role="alert" hidden></p>
+  <section id="help" hidden>
+    <h2 data-t="helpCommands"></h2>
+    <p class="muted" data-t="helpCommandsNote"></p>
+    <ul id="helpList"></ul>
+    <h2 data-t="helpTrouble"></h2>
+    <dl id="helpAnswers"></dl>
+    <p class="muted" data-t="helpMore"></p>
+  </section>
+  <div id="all" hidden>
+    <section>
+      <div class="row">
+        <div>
+          <strong id="pc"></strong>
+          <span id="who" class="muted"></span>
+          <div id="usage" class="muted"></div>
+        </div>
+        <button id="logout" data-t="logout" hidden></button>
+      </div>
+      <p id="loginNote" class="muted" data-t="loginNote" hidden></p>
+      <p id="loginError" class="error" role="alert" hidden></p>
+      <button id="login" class="main next" hidden>
+        <span data-t="login"></span>
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </section>
+
+    <section id="machinesPart" hidden>
+      <div class="row"><h2 data-t="machines"></h2><button id="check" data-t="check" hidden></button></div>
+      <ul id="machines"></ul>
+      <p id="none" class="muted" data-t="none" hidden></p>
+      <p id="accountError" class="error" role="alert" hidden></p>
+    </section>
+
+    <section id="addPart" hidden>
+      <h2 data-t="add"></h2>
+      <p class="muted" data-t="addNote"></p>
+      <div id="outcome" class="outcome" role="status" hidden>
+        <strong id="outcomeText"></strong>
+        <div id="result"></div>
+        <pre id="jobError"></pre>
+      </div>
+      <form id="form" autocomplete="off">
+        <div class="fields">
+          <label><span data-t="user"></span><input name="user" placeholder="admin" autocapitalize="none" spellcheck="false"></label>
+          <label><span data-t="host"></span><input name="host" placeholder="192.168.1.20" autocapitalize="none" spellcheck="false" required></label>
+          <label><span data-t="name"></span><input name="name" placeholder="home" autocapitalize="none" spellcheck="false"></label>
+        </div>
+        <details>
+          <summary data-t="more"></summary>
+          <label class="short"><span data-t="port"></span><input name="port" type="number" min="1" max="65535" value="22"></label>
+          <label class="tick"><input name="switch" type="checkbox"><span data-t="switch"></span></label>
+        </details>
+        <fieldset id="newKey" hidden>
+          <legend data-t="newKey"></legend>
+          <p class="muted" data-t="newKeyNote"></p>
+          <div class="fields">
+            <label><span data-t="pass"></span><input name="pass" type="password" autocomplete="new-password"></label>
+            <label><span data-t="pass2"></span><input name="pass2" type="password" autocomplete="new-password"></label>
+          </div>
+        </fieldset>
+        <p id="formError" class="error" role="alert" hidden></p>
+        <button class="main" data-t="addButton"></button>
+      </form>
+      <div id="job" aria-live="polite" hidden>
+        <p id="step"></p>
+        <form id="question" hidden>
+          <p id="qText"></p>
+          <code id="qPrint" class="print"></code>
+          <p id="qHint" class="muted"></p>
+          <input id="qAnswer" type="password" autocomplete="off">
+        </form>
+        <div class="buttons"><button id="qYes" class="main" form="question" hidden></button><button id="stop" data-t="stop"></button></div>
+      </div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

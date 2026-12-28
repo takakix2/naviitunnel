@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  NaviiTunnel icon: two links of a chain, this computer and the machine it reaches.
+
+  They interlock: the right one passes over at the top, the left one at the bottom. Each has a gap in the background
+  colour beside it where it passes over, so that the crossing still reads at 16 px.
+
+  Grammar shared with the other Navii app icons: a 128 x 128 tile with rx 28 on #0b0f19, and a gradient from the top
+  left to the bottom right. The off-white is that of berthd's mark, and no other Navii app is green.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="linkGrad" gradientUnits="userSpaceOnUse" x1="16" y1="42" x2="76" y2="88">
+      <stop offset="0%" stop-color="#a7f3d0"/>
+      <stop offset="55%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+    <!-- The gap is cut smaller than the link drawn over it, so that its edge leaves no hairline in the green. -->
+    <clipPath id="gap"><rect x="46" y="64" width="48" height="40"/></clipPath>
+    <clipPath id="below"><rect x="40" y="60" width="54" height="44"/></clipPath>
+  </defs>
+
+  <rect width="128" height="128" rx="28" fill="#0b0f19"/>
+
+  <g fill="none" stroke-width="10">
+    <rect x="17" y="45" width="56" height="38" rx="19" stroke="url(#linkGrad)"/>
+    <rect x="55" y="45" width="56" height="38" rx="19" stroke="#0b0f19" stroke-width="17"/>
+    <rect x="55" y="45" width="56" height="38" rx="19" stroke="#e8e6e0"/>
+    <rect x="17" y="45" width="56" height="38" rx="19" stroke="#0b0f19" stroke-width="17" clip-path="url(#gap)"/>
+    <rect x="17" y="45" width="56" height="38" rx="19" stroke="url(#linkGrad)" clip-path="url(#below)"/>
+  </g>
+</svg>
