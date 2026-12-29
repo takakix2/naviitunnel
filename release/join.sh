@@ -109,8 +109,8 @@ main() {
         "$program" join "$@" --relay "@RELAY@"
         return
     fi
-    for linux in nlink-linux-amd64 nlink-linux-arm64; do # what  nlink add  puts on machines
-        if [ "$linux" != "$file" ]; then get "$linux" "$bin/$linux"; fi
+    for other in nlink-linux-amd64 nlink-linux-arm64 nlink-mac-amd64 nlink-mac-arm64; do # what  nlink add  puts on machines
+        if [ "$other" != "$file" ]; then get "$other" "$bin/$other"; fi
     done
     on_path
 }

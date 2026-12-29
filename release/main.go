@@ -6,7 +6,7 @@
 //	go run ./release notices  instead, THIRD-PARTY-NOTICES.txt, after a change of what nlink is built with
 //	go run ./release quic     instead, only what build.sh needs; see quic.go
 //
-// Each has nlink, the Linux programs that "nlink add" puts on machines, a README and the version. Any computer
+// Each has nlink, the Linux and Mac programs that "nlink add" puts on machines, a README and the version. Any computer
 // with Go makes them all, but the Mac programs come from mac.sh, signed. --unsigned builds them here instead, for tests
 // and for a relay of your own.
 package main
@@ -181,6 +181,7 @@ func forPeople() error {
 		return err
 	}
 	linux := map[string][]byte{"amd64": build("linux", "amd64"), "arm64": build("linux", "arm64")}
+	mac := map[string][]byte{"amd64": program("darwin", "amd64"), "arm64": program("darwin", "arm64")}
 	for _, goos := range []string{"windows", "darwin", "linux"} {
 		for _, arch := range []string{"amd64", "arm64"} {
 			system := map[string]string{"darwin": "mac"}[goos]
@@ -189,10 +190,11 @@ func forPeople() error {
 			}
 			name, text, ext := "nlink", readme, ".tar.gz"
 			nlink, write := linux[arch], writeTar
-			if goos != "linux" {
-				nlink = program(goos, arch)
+			if goos == "darwin" {
+				nlink = mac[arch]
 			}
 			if goos == "windows" {
+				nlink = program(goos, arch)
 				name, text, ext, write = "nlink.exe", strings.ReplaceAll(readme, "\n", "\r\n"), ".zip", writeZip
 			}
 			dir := "naviitunnel-" + version + "-" + system + "-" + arch
@@ -204,6 +206,8 @@ func forPeople() error {
 				{name, 0o755, nlink},
 				{"nlink-linux-amd64", 0o755, linux["amd64"]},
 				{"nlink-linux-arm64", 0o755, linux["arm64"]},
+				{"nlink-mac-amd64", 0o755, mac["amd64"]},
+				{"nlink-mac-arm64", 0o755, mac["arm64"]},
 				{"README.txt", 0o644, []byte(text)},
 				{"LICENSE.txt", 0o644, papers[0]},
 				{noticesFile, 0o644, papers[1]},

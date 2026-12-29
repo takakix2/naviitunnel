@@ -12,6 +12,32 @@ import (
 	"strings"
 )
 
+// keeper starts nlink serve and our own sshd again whenever they end, and at boot or login.
+type keeper interface {
+	ready() error                        // whether it can be used now
+	install(home, to, sshd string) error // as startService says; an earlier install has been removed
+	remove(home string) error            // stops them as well
+	active(unit string) bool             // serveUnit or sshdUnit
+	status()                             // prints it for people
+	whenLoggedOut(user string) string    // lets them run then, or returns what a person should know
+
+	// For update. The services themselves go on while these run, but for the one that is restarted.
+	restart(unit string) error                   // need not wait for it
+	undoLater(before, now, unit string) error    // moves before to now and restarts, after undoAfter; one at a time
+	keep() error                                 // calls that off
+	program(unit string) (sum string, err error) // SHA-256 of what the unit runs, which need not be the file there now
+}
+
+var services = func() keeper {
+	if runtime.GOOS == "darwin" {
+		return launchd{}
+	}
+	return systemd{}
+}()
+
+// canBeReached tells whether this system can be a machine, and not only the computer one sits at.
+func canBeReached() bool { return runtime.GOOS == "linux" || runtime.GOOS == "darwin" }
+
 const (
 	serveUnit = "nlink.service"
 	sshdUnit  = "nlink-sshd.service"
@@ -100,8 +126,15 @@ func programPath(dir string) string { return filepath.Join(dir, "bin", "nlink") 
 
 func unitDir(home string) string { return filepath.Join(home, ".config", "systemd", "user") }
 
-// removeUnits stops and removes what an earlier install left. The switch comes first: it would start the others again.
-func removeUnits(home string) error {
+// systemd keeps them on Linux, as units of the user.
+type systemd struct{}
+
+func (systemd) ready() error { return nil }
+
+func (systemd) active(unit string) bool { return systemctl("is-active", "--quiet", unit) == nil }
+
+// remove takes the switch first: it would start the others again.
+func (systemd) remove(home string) error {
 	for _, u := range []string{switchUnit, serveUnit, sshdUnit} {
 		path := filepath.Join(unitDir(home), u)
 		if _, err := os.Stat(path); err != nil {
@@ -114,27 +147,17 @@ func removeUnits(home string) error {
 			return err
 		}
 	}
-	return nil
+	return systemctl("daemon-reload")
 }
 
-// startService installs the units, for now and for every boot. sshd is empty when "to" is an sshd that is not ours.
-// Whether there is a switch is for switch.json to say; then nothing is open until it is opened.
-func startService(home, to, sshd string) error {
+func (systemd) install(home, to, sshd string) error {
 	folder := unitDir(home)
 	dir := dirIn(home)
-	bin := programPath(dir)
-	if err := copySelf(bin); err != nil {
-		return err
-	}
 	if err := os.MkdirAll(folder, 0o755); err != nil {
 		return err
 	}
 	withSwitch := hasSwitch(dir)
-	// What an earlier install of the other kind left would open the machine at boot, or close it.
-	if err := removeUnits(home); err != nil {
-		return err
-	}
-	all := units(bin, to, sshd, withSwitch)
+	all := units(programPath(dir), to, sshd, withSwitch)
 	for u, text := range all {
 		if err := os.WriteFile(filepath.Join(folder, u), []byte(text), 0o644); err != nil {
 			return err
@@ -158,8 +181,7 @@ func startService(home, to, sshd string) error {
 	return nil
 }
 
-// keepWhenLoggedOut lets the units run with nobody logged in. It returns what to do by hand if that is not allowed.
-func keepWhenLoggedOut(name string) string {
+func (systemd) whenLoggedOut(name string) string {
 	lingers := func() bool {
 		out, err := exec.Command("loginctl", "show-user", name, "-p", "Linger", "--value").Output()
 		return err == nil && strings.TrimSpace(string(out)) == "yes"
@@ -174,12 +196,58 @@ func keepWhenLoggedOut(name string) string {
 	return "To keep it running after a reboot, run this once on that machine:\n\n  sudo loginctl enable-linger " + name
 }
 
+func (systemd) status() {
+	cmd := systemctlCommand("--no-pager", "status", switchUnit, serveUnit, sshdUnit)
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	cmd.Run()
+}
+
+func (systemd) restart(unit string) error { return systemctl("--no-block", "restart", unit) }
+
+func (systemd) undoLater(before, now, unit string) error {
+	undo := exec.Command("systemd-run", "--user", "--quiet", "--collect", "--unit="+undoUnit, fmt.Sprintf("--on-active=%ds", int(undoAfter.Seconds())),
+		"--timer-property=AccuracySec=1s", "/bin/sh", "-c", `mv -f "$1" "$2"; systemctl --user restart "$3"`, "sh", before, now, unit)
+	undo.Env = systemctlCommand().Env
+	if b, err := undo.CombinedOutput(); err != nil {
+		return errors.New(strings.TrimSpace(string(b)))
+	}
+	return nil
+}
+
+func (systemd) keep() error { return systemctl("stop", undoUnit+".timer") }
+
+func (systemd) program(unit string) (string, error) {
+	pid, err := systemctlCommand("show", "-p", "MainPID", "--value", unit).Output()
+	if err != nil {
+		return "", err
+	}
+	f, err := os.Open("/proc/" + strings.TrimSpace(string(pid)) + "/exe")
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	return sumOf(f)
+}
+
+// startService installs the services, for now and for every boot. sshd is empty when "to" is an sshd that is not ours.
+// Whether there is a switch is for switch.json to say; then nothing is open until it is opened.
+func startService(home, to, sshd string) error {
+	if err := copySelf(programPath(dirIn(home))); err != nil {
+		return err
+	}
+	// What an earlier install of the other kind left would open the machine at boot, or close it.
+	if err := services.remove(home); err != nil {
+		return err
+	}
+	return services.install(home, to, sshd)
+}
+
 func service(args []string) error {
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
-	if runtime.GOOS != "linux" {
-		return errors.New("service is for Linux (systemd) so far; on this system run  nlink serve  yourself")
+	if !canBeReached() {
+		return errors.New("service is for Linux and macOS so far; on this system run  nlink serve  yourself")
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -187,15 +255,10 @@ func service(args []string) error {
 	}
 	switch args[0] {
 	case "status":
-		cmd := systemctlCommand("--no-pager", "status", switchUnit, serveUnit, sshdUnit)
-		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-		cmd.Run()
+		services.status()
 		return nil
 	case "uninstall":
-		if err := removeUnits(home); err != nil {
-			return err
-		}
-		if err := systemctl("daemon-reload"); err != nil {
+		if err := services.remove(home); err != nil {
 			return err
 		}
 		fmt.Fprintf(stdout, "removed. This machine is no longer reachable through the relay.\nKeys and settings are still in %s\n", dirIn(home))
@@ -233,7 +296,7 @@ func installService(home string, args []string) error {
 		return err
 	}
 	fmt.Fprintf(stdout, "serving. It starts again by itself; see  nlink service status\n")
-	if note := keepWhenLoggedOut(strconv.Itoa(os.Getuid())); note != "" {
+	if note := services.whenLoggedOut(strconv.Itoa(os.Getuid())); note != "" {
 		fmt.Fprintf(stdout, "note: %v\n", note)
 	}
 	return nil

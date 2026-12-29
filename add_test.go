@@ -41,6 +41,11 @@ func fakeMachine(t *testing.T, first addReply, onGo func()) (io.Writer, io.Reade
 		var n int
 		fmt.Fscanf(r, "%d\n", &n)
 		io.CopyN(io.Discard, r, int64(n))
+		time.Sleep(20 * time.Millisecond)
+		if r.Buffered() > 0 {
+			t.Error("more was sent before the program was saved: a Mac's head would take it")
+		}
+		fmt.Fprintln(out, savedLine)
 		line, _ := r.ReadBytes('\n')
 		var req addRequest
 		if json.Unmarshal(line, &req) != nil || req.Key == "" {
@@ -59,7 +64,7 @@ func fakeMachine(t *testing.T, first addReply, onGo func()) (io.Writer, io.Reade
 	return toIt, fromIt
 }
 
-func program(string) ([]byte, error) { return []byte("program\n"), nil }
+func program(string, string) ([]byte, error) { return []byte("program\n"), nil }
 
 func TestAddEnrollsBeforeTheServiceStarts(t *testing.T) {
 	tempHome(t)

@@ -30,7 +30,7 @@ import (
 const shortUsage = `Start:
   nlink config                             do the two below on a page in your browser
   nlink login                              add this computer to your account, in the browser
-  nlink add USER@ADDRESS --name home       add a Linux machine on this network, and call it home.
+  nlink add USER@ADDRESS --name home       add a Linux machine or Mac on this network, and call it home.
                                            USER and ADDRESS are the machine's, as in  ssh USER@ADDRESS:
                                            nlink add admin@192.168.1.20 --name home
 
@@ -62,9 +62,9 @@ const usage = `usage, where you are:
   nlink logout                             take this computer out of your account
   nlink setup <relay-url>                  for a relay of your own: save its URL (its token is read from stdin)
   nlink add [USER@]ADDRESS [--name NAME] [-p PORT] [--switch | --always]
-                                           put it on a Linux machine you can ssh to on this network. USER and
+                                           put it on a Linux machine or Mac you can ssh to on this network. USER and
                                            ADDRESS are the machine's, written as for ssh;
-                                           with --switch it is closed until opened on the machine itself
+                                           with --switch (Linux) it is closed until opened on the machine itself
   nlink NAME [COMMAND...]                  log in there, from anywhere
   nlink NAME --keep [SESSION]              the same, in a shell that goes on when the connection is cut, and go
                                            back into it by itself (needs berthd on the machine)
@@ -97,7 +97,7 @@ on a machine:
 on a machine, if you do not use add:
   nlink setup --machine <relay-url>        make this machine's key and print its id
   nlink serve [--to HOST:PORT]             let callers reach this machine's sshd
-  nlink service install [--own-sshd --key PUB]  keep serving across reboots (Linux, systemd --user)
+  nlink service install [--own-sshd --key PUB]  keep serving across reboots (Linux with systemd, Mac)
   nlink service status | uninstall
 and where you are:
   nlink enroll NAME ID                     let that machine wait at the relay, and call it NAME
@@ -263,6 +263,9 @@ func main() {
 		name := strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe")
 		fmt.Fprintf(stderr, "%s: %v\n", name, err)
 		if errors.Is(err, errNeedsAPerson) {
+			if os.Getenv(keptByLaunchd) != "" {
+				os.Exit(0)
+			}
 			os.Exit(exitNeedsAPerson)
 		}
 		os.Exit(1)

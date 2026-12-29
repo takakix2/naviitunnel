@@ -88,7 +88,7 @@ func portIsFree(port int) bool {
 	return true
 }
 
-func ownSSHDRuns() bool { return systemctl("is-active", "--quiet", sshdUnit) == nil }
+func ownSSHDRuns() bool { return services.active(sshdUnit) }
 
 // pickPort keeps the port of an earlier install while its sshd is running, and finds a free one otherwise.
 func pickPort(dir string) (int, error) {

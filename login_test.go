@@ -36,6 +36,7 @@ func TestAddAfterALoginCarriesTheMachinesProof(t *testing.T) {
 			io.WriteString(out, bannerPrefix+"Linux x86_64 box\n")
 			r.ReadString('\n') // the size
 			r.ReadString('\n') // the program, which here is one line
+			io.WriteString(out, savedLine+"\n")
 			line, _ := r.ReadBytes('\n')
 			var req addRequest
 			json.Unmarshal(line, &req)
@@ -49,7 +50,7 @@ func TestAddAfterALoginCarriesTheMachinesProof(t *testing.T) {
 			io.WriteString(out, "{}\n")
 			io.Copy(io.Discard, r)
 		}()
-		program := func(string) ([]byte, error) { return []byte("x\n"), nil }
+		program := func(string, string) ([]byte, error) { return []byte("x\n"), nil }
 		_, _, err := addOver(context.Background(), c, "box", addRequest{Relay: s.URL}, toMachine, fromMachine, program)
 		toMachine.Close()
 		if !signs {

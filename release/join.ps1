@@ -80,7 +80,9 @@
         if ($LASTEXITCODE -ne 0) { throw 'nlink: join failed' }
         return
     }
-    foreach ($linux in 'nlink-linux-amd64', 'nlink-linux-arm64') { & $get $linux (Join-Path $bin $linux) } # for nlink add
+    foreach ($other in 'nlink-linux-amd64', 'nlink-linux-arm64', 'nlink-mac-amd64', 'nlink-mac-arm64') { # for nlink add
+        & $get $other (Join-Path $bin $other)
+    }
     # Read and written as it is stored: [Environment] would replace the %NAMES% in it with what they are now.
     $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
     try {

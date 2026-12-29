@@ -6,7 +6,7 @@
 
 [日本語](README.ja.md)
 
-**Log in to your Linux machine at home from any network.**
+**Log in to your Linux machine or Mac at home from any network.**
 
 There is no port to open on the router and no VPN to set up. The command is `nlink`; it runs on Windows, macOS and Linux.
 
@@ -67,9 +67,15 @@ on that computer. It does not have to be on the network of the machines.
 | | |
 | :--- | :--- |
 | Your computer | Windows, macOS or Linux, with an `ssh` client |
-| The machine | Linux with systemd and an SSH server (x86_64 or arm64) |
+| The machine | Linux with systemd and an SSH server (x86_64 or arm64), or a Mac |
 
 No root is needed on the machine. If it asks for one `sudo` command to keep running after a reboot, `nlink add` says so.
+
+If the machine is a Mac:
+
+- Before you add it, turn on Remote Login in System Settings > General > Sharing.
+- It can be reached while it is awake and you are logged in at its screen.
+- `--switch` (see below) is not available.
 
 ## Commands
 
@@ -128,7 +134,7 @@ an hour, for whoever uses it first.
 
 ### Machines that are closed most of the time
 
-For a machine on someone else's premises, add it with `--switch`. It stays disconnected until someone opens it there:
+For a Linux machine on someone else's premises, add it with `--switch`. It stays disconnected until someone opens it there:
 
 ```sh
 nlink open      # for 8 hours; --for 30m changes that

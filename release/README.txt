@@ -1,12 +1,13 @@
 NaviiTunnel（テスト版）
 
-外出先から、家やオフィスの Linux に SSH で入る道具です。ルーターの設定も VPN も要りません。
+外出先から、家やオフィスの Linux や Mac に SSH で入る道具です。ルーターの設定も VPN も要りません。
 
 
 要るもの
 
 - 入る側: Windows / Mac / Linux の PC。ssh コマンドを使います（Windows と Mac には最初から入っています）
-- 入る先: systemd と sshd が動く Linux。同じネットワークの中から、いま SSH で入れること
+- 入る先: systemd と sshd が動く Linux か、Mac。同じネットワークの中から、いま SSH で入れること
+  Mac では、システム設定の「一般 > 共有 > リモートログイン」をオンにします
 - 招待されたアカウント（Google か Apple）。Apple では「メールを非公開」を選ばないでください
 
 
@@ -42,6 +43,14 @@ NaviiTunnel（テスト版）
 3 で --switch を付けると、入る先で開けたときだけ入れます。
 
      ~/.nlink/bin/nlink open --for 1h
+
+
+（--switch は、入る先が Linux のときだけ使えます）
+
+
+入る先が Mac のとき
+
+入れるのは、Mac が起きていて、画面にログインしている間です。スリープしない設定にしてください。
 
 
 やめるとき

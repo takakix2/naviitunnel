@@ -23,7 +23,6 @@ import (
 	"io"
 	"maps"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"slices"
@@ -32,7 +31,7 @@ import (
 	"time"
 )
 
-const updateScript = `sh -c 'd="$HOME/.nlink/bin"; echo "` + bannerPrefix + `$(uname -s) $(uname -m) $(sha256sum < "$d/nlink" | cut -c 1-64)"; ` +
+const updateScript = `sh -c 'd="$HOME/.nlink/bin"; echo "` + bannerPrefix + `$(uname -s) $(uname -m) $({ sha256sum || shasum -a 256; } < "$d/nlink" 2>/dev/null | cut -c 1-64)"; ` +
 	`read n || exit 1; umask 077; head -c "$n" | gzip -dc > "$d/.new" && chmod 755 "$d/.new" && exec "$d/.new" replace'`
 
 const (
@@ -125,10 +124,10 @@ func sendUpdate(in io.Writer, out *bufio.Reader, bin string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if system != "Linux" {
+	if programNames[system] == "" {
 		return "", errors.New("there is no nlink there that could be updated")
 	}
-	program, err := programFor(arch, bin)
+	program, err := programFor(system, arch, bin)
 	if err != nil {
 		return "", err
 	}
@@ -161,7 +160,7 @@ func replace(out io.Writer) error {
 	}
 	say(updateReply{Done: true})
 	time.Sleep(500 * time.Millisecond) // for the answer to get there
-	return systemctl("--no-block", "restart", unit)
+	return services.restart(unit)
 }
 
 func prepareReplacing() (unit string, err error) {
@@ -169,7 +168,7 @@ func prepareReplacing() (unit string, err error) {
 	if err != nil {
 		return "", err
 	}
-	if systemctl("is-active", "--quiet", serveUnit) != nil {
+	if !services.active(serveUnit) {
 		return "", errors.New("nlink does not run as a service there, so it can only be updated by hand")
 	}
 	// The own sshd goes on as it is: it would take everybody's work with it. With a switch it cannot be left out.
@@ -180,17 +179,14 @@ func prepareReplacing() (unit string, err error) {
 	now := programPath(dir)
 	before, next := now+".prev", filepath.Join(filepath.Dir(now), ".new")
 	// Set first: whatever happens from here on, the machine is back in a minute. The name is taken while one runs.
-	undo := exec.Command("systemd-run", "--user", "--quiet", "--collect", "--unit="+undoUnit, fmt.Sprintf("--on-active=%ds", int(undoAfter.Seconds())),
-		"--timer-property=AccuracySec=1s", "/bin/sh", "-c", `mv -f "$1" "$2"; systemctl --user restart "$3"`, "sh", before, now, unit)
-	undo.Env = systemctlCommand().Env
-	if b, err := undo.CombinedOutput(); err != nil {
-		return "", fmt.Errorf("it may be being updated right now: %w", errors.New(strings.TrimSpace(string(b))))
+	if err := services.undoLater(before, now, unit); err != nil {
+		return "", fmt.Errorf("it may be being updated right now: %w", err)
 	}
 	if err = copyFile(now, before); err == nil {
 		err = os.Rename(next, now)
 	}
 	if err != nil {
-		systemctl("stop", undoUnit+".timer")
+		services.keep()
 		return "", err
 	}
 	return unit, nil
@@ -199,6 +195,10 @@ func prepareReplacing() (unit string, err error) {
 func copyFile(from, to string) error {
 	b, err := os.ReadFile(from)
 	if err != nil {
+		return err
+	}
+	// Never into a file that is there: a Mac kills what runs from a file whose contents have changed.
+	if err := os.Remove(to); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	return os.WriteFile(to, b, 0o755)
@@ -210,19 +210,10 @@ func settle(sum string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	pid, err := systemctlCommand("show", "-p", "MainPID", "--value", serveUnit).Output()
-	if err != nil {
-		return err
-	}
-	f, err := os.Open("/proc/" + strings.TrimSpace(string(pid)) + "/exe")
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	if runs, err := sumOf(f); err != nil || runs != sum {
+	if runs, err := services.program(serveUnit); err != nil || runs != sum {
 		return errors.Join(err, errors.New("another nlink still runs"))
 	}
-	if err := systemctl("stop", undoUnit+".timer"); err != nil {
+	if err := services.keep(); err != nil {
 		return err
 	}
 	os.Remove(programPath(dir) + ".prev")

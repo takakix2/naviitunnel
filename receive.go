@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/user"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -79,6 +80,12 @@ func prepare(home string, req addRequest) (sshd string, reply addReply, err erro
 	if throughRelay(os.Getenv("SSH_CONNECTION"), ownPort(dir)) {
 		return "", reply, errors.New("this login came through the relay; a computer can only be added from the machine's own network")
 	}
+	if req.Mode == "switch" && runtime.GOOS != "linux" {
+		return "", reply, errors.New("--switch is for Linux machines so far")
+	}
+	if err := services.ready(); err != nil {
+		return "", reply, err
+	}
 	u, err := user.Current()
 	if err != nil {
 		return "", reply, err
@@ -124,7 +131,7 @@ func begin(home, sshd, userName, mode string) (note string, after switchState, e
 	if err := startOwnSSHD(home, sshd, port); err != nil {
 		return "", after, err
 	}
-	note = keepWhenLoggedOut(userName)
+	note = services.whenLoggedOut(userName)
 	if hasSwitch(dir) {
 		now := time.Now().Round(0)
 		if err := setSwitch(dir, switchState{Opened: now, Until: now.Add(tryOpen)}); err != nil {

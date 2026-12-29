@@ -26,6 +26,7 @@ import (
 //	here                                     there
 //	                                    ◀──  banner: system, architecture, host name (from bootstrap)
 //	size, then the program              ──▶  saved, then run as  nlink receive
+//	                                    ◀──  savedLine. Not before it: a Mac's head takes more than it was asked for
 //	addRequest                          ──▶
 //	                                    ◀──  addReply: id, host key, user
 //	(enrolled at the relay)  "roster "… ──▶  only in a group of several: whom to let in
@@ -34,12 +35,15 @@ import (
 //	(one login through the relay, as a check)
 //	end of input                        ──▶  a machine with a switch closes again
 
-const bannerPrefix = "nlink-machine: "
+const (
+	bannerPrefix = "nlink-machine: "
+	savedLine    = "nlink-saved"
+)
 
 // bootstrap runs under whatever login shell the machine has, so it is one single-quoted word for sh.
 const bootstrap = `sh -c 'echo "` + bannerPrefix + `$(uname -s) $(uname -m) $(uname -n)"; read n || exit 1; ` +
 	`umask 077; d="$HOME/.nlink/bin"; mkdir -p "$d" && head -c "$n" > "$d/.new" && ` +
-	`[ "$(wc -c < "$d/.new")" -eq "$n" ] && chmod 755 "$d/.new" && mv -f "$d/.new" "$d/nlink" && ` +
+	`[ "$(wc -c < "$d/.new")" -eq "$n" ] && chmod 755 "$d/.new" && mv -f "$d/.new" "$d/nlink" && echo "` + savedLine + `" && ` +
 	`exec "$d/nlink" receive'`
 
 type addRequest struct {
@@ -158,9 +162,9 @@ func addMachine(ctx context.Context, c config, pub string, o addOptions, errOut 
 		return "", "", err
 	}
 	used, note, err = addOver(ctx, c, o.name, addRequest{Relay: c.Relay, Key: pub, Mode: o.mode}, in, out,
-		func(arch string) ([]byte, error) {
+		func(system, arch string) ([]byte, error) {
 			step(stepInstalling)
-			return programFor(arch, o.bin)
+			return programFor(system, arch, o.bin)
 		})
 	if err == nil {
 		step(stepChecking)
@@ -223,6 +227,18 @@ func sendProgram(in io.Writer, program []byte) error {
 	return nil
 }
 
+func waitForLine(r *bufio.Reader, want string) error {
+	for {
+		line, err := r.ReadString('\n')
+		if strings.TrimSpace(line) == want {
+			return nil
+		}
+		if err != nil {
+			return errors.New("it stopped answering")
+		}
+	}
+}
+
 func readReply(r *bufio.Reader) (addReply, error) {
 	var m addReply
 	line, err := r.ReadBytes('\n')
@@ -239,7 +255,7 @@ func readReply(r *bufio.Reader) (addReply, error) {
 }
 
 // addOver is this side of the exchange. It returns the name the machine was given, and what is left to do there by hand.
-func addOver(ctx context.Context, c config, name string, request addRequest, in io.Writer, out io.Reader, program func(arch string) ([]byte, error)) (string, string, error) {
+func addOver(ctx context.Context, c config, name string, request addRequest, in io.Writer, out io.Reader, program func(system, arch string) ([]byte, error)) (string, string, error) {
 	var g *group
 	if c.Group != "" {
 		var err error
@@ -255,8 +271,8 @@ func addOver(ctx context.Context, c config, name string, request addRequest, in 
 	if err != nil {
 		return "", "", err
 	}
-	if system != "Linux" {
-		return "", "", fmt.Errorf("it runs %q; only Linux machines can be added so far", system)
+	if programNames[system] == "" {
+		return "", "", fmt.Errorf("it runs %q; only Linux machines and Macs can be added so far", system)
 	}
 	if name == "" {
 		host, _, _ = strings.Cut(strings.ToLower(host), ".")
@@ -269,11 +285,14 @@ func addOver(ctx context.Context, c config, name string, request addRequest, in 
 	if err != nil {
 		return "", "", err
 	}
-	b, err := program(arch)
+	b, err := program(system, arch)
 	if err != nil {
 		return "", "", err
 	}
 	if err := sendProgram(in, b); err != nil {
+		return "", "", err
+	}
+	if err := waitForLine(r, savedLine); err != nil {
 		return "", "", err
 	}
 	if c.Group != "" { // the time is taken now: sending the program may take long
@@ -315,8 +334,11 @@ func addOver(ctx context.Context, c config, name string, request addRequest, in 
 
 var validUser = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*\$?$`)
 
-// programFor returns the nlink program to run on a Linux machine, given what its uname -m says.
-func programFor(uname, path string) ([]byte, error) {
+// programNames has the systems a machine can run, as uname -s and as our files call them.
+var programNames = map[string]string{"Linux": "linux", "Darwin": "mac"}
+
+// programFor returns the nlink program to run on a machine, given what its uname -s and uname -m say.
+func programFor(system, uname, path string) ([]byte, error) {
 	arch := map[string]string{"x86_64": "amd64", "aarch64": "arm64", "arm64": "arm64"}[uname]
 	if path == "" {
 		if arch == "" {
@@ -330,8 +352,8 @@ func programFor(uname, path string) ([]byte, error) {
 			self = real
 		}
 		path = self
-		if runtime.GOOS != "linux" || runtime.GOARCH != arch {
-			path = filepath.Join(filepath.Dir(self), "nlink-linux-"+arch)
+		if !strings.EqualFold(system, runtime.GOOS) || runtime.GOARCH != arch {
+			path = filepath.Join(filepath.Dir(self), "nlink-"+programNames[system]+"-"+arch)
 		}
 	}
 	b, err := os.ReadFile(path)

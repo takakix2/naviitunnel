@@ -56,7 +56,8 @@ func main() {
 	g.Close()
 	var sums []string
 	for _, arch := range []string{"amd64", "arm64"} {
-		sums = append(sums, fmt.Sprintf("%x  nlink-windows-%s", sha256.Sum256(exe), arch), fmt.Sprintf("%x  nlink-linux-%s", sha256.Sum256(exe), arch))
+		sums = append(sums, fmt.Sprintf("%x  nlink-windows-%s", sha256.Sum256(exe), arch), fmt.Sprintf("%x  nlink-linux-%s", sha256.Sum256(exe), arch),
+			fmt.Sprintf("%x  nlink-mac-%s", sha256.Sum256(exe), arch))
 	}
 	var relay *httptest.Server
 	relay = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -135,11 +136,12 @@ func main() {
 			if out := reg("query", `HKCU\`+key, "/v", "Path"); !strings.Contains(out, `REG_EXPAND_SZ    %USERPROFILE%\mine;`+bin+"\r\n") {
 				t.Errorf("%s", out)
 			}
-			if e, _ := os.ReadDir(bin); len(e) != 3 {
+			if e, _ := os.ReadDir(bin); len(e) != 5 {
 				t.Errorf("%v", e)
 			}
 			for _, arch := range []string{"amd64", "arm64"} {
 				os.Remove(filepath.Join(bin, "nlink-linux-"+arch))
+				os.Remove(filepath.Join(bin, "nlink-mac-"+arch))
 			}
 			// Not  irm ... | iex : Defender takes that command line for a trojan (Commando.B!ml), so we hand it to nobody.
 			expect(line("/join.ps1", "bad"), false, "join failed")

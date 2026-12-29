@@ -7,7 +7,7 @@ var inJapaneseWords = map[string]string{
   nlink config                             ブラウザの画面で、下の 2 つを行う
   nlink login                              この PC をアカウントに追加する（ブラウザが開く）
   nlink add ユーザー名@アドレス --name home
-                                           同じネットワークにある Linux マシンを、home という名前で追加する。
+                                           同じネットワークにある Linux マシンや Mac を、home という名前で追加する。
                                            「ssh ユーザー名@アドレス」と同じ書き方で指定する:
                                            nlink add admin@192.168.1.20 --name home
 
@@ -39,9 +39,9 @@ var inJapaneseWords = map[string]string{
   nlink logout                             この PC をアカウントから外す
   nlink setup <中継サーバーの URL>         自分の中継サーバーを使う場合: URL を保存する（トークンは標準入力から読む）
   nlink add [ユーザー名@]アドレス [--name 名前] [-p ポート] [--switch | --always]
-                                           同じネットワークにあり ssh でログインできる Linux マシンを追加する。
+                                           同じネットワークにあり ssh でログインできる Linux マシンや Mac を追加する。
                                            指定の仕方は ssh と同じ。
-                                           --switch を付けると、マシン側で開くまで接続を受け付けない
+                                           --switch（Linux のみ）を付けると、マシン側で開くまで接続を受け付けない
   nlink 名前 [コマンド...]                 マシンにログインする（どこからでも）
   nlink 名前 --keep [セッション名]         接続が切れても続くシェルにログインし、切れたら自動で戻る
                                            （マシンに berthd が必要）
@@ -74,7 +74,7 @@ var inJapaneseWords = map[string]string{
 マシン側（add を使わない場合）:
   nlink setup --machine <中継サーバーの URL>  マシンの鍵を作り、ID を表示する
   nlink serve [--to ホスト:ポート]         このマシンの sshd への接続を受け付ける
-  nlink service install [--own-sshd --key 公開鍵]  再起動しても受け付ける（Linux・systemd --user）
+  nlink service install [--own-sshd --key 公開鍵]  再起動しても受け付ける（systemd の Linux、Mac）
   nlink service status | uninstall
 手元の PC（add を使わない場合）:
   nlink enroll 名前 ID                     そのマシンを、付けた名前で中継サーバーに登録する
@@ -197,7 +197,7 @@ var inJapaneseWords = map[string]string{
 	"unexpected reply: %q":                                                                                  "予期しない応答です: %s",
 	"unexpected reply: no usable host key or user":                                                          "予期しない応答です: ホスト鍵またはユーザー名がありません",
 	"unexpected reply: the machine signed no proof":                                                         "予期しない応答です: マシンの署名がありません",
-	"it runs %q; only Linux machines can be added so far":                                                   "このマシンの OS は %s です。現在、追加できるのは Linux マシンだけです",
+	"it runs %q; only Linux machines and Macs can be added so far":                                          "このマシンの OS は %s です。現在、追加できるのは Linux マシンと Mac だけです",
 	"%w; choose one with --name":                                                                            "%s。--name で名前を指定してください",
 	"%s is already another machine; choose another with --name":                                             "%s は別のマシンの名前です。--name で別の名前を指定してください",
 	"%s is already another machine; pick another name, or  nlink forget %s  first":                          "%s は別のマシンの名前です。別の名前にするか、先に nlink forget %s を実行してください",
@@ -211,9 +211,12 @@ var inJapaneseWords = map[string]string{
 	"the other side stopped before the service was started":                                                 "サービスを開始する前に、相手側が終了しました",
 	"this login came through the relay; a computer can only be added from the machine's own network":        "中継サーバー経由でログインしています。追加は、マシンと同じネットワークから行ってください",
 	"that machine cannot reach the relay: %w":                                                               "マシンから中継サーバーに接続できません: %s",
-	"unknown mode %q":                                  "不明なモードです: %s",
-	"sshd is not installed on this machine":            "このマシンに sshd がインストールされていません",
-	"ports 2222 to 2260 are all taken on this machine": "このマシンでは、2222 から 2260 までのポートがすべて使用中です",
+	"unknown mode %q":                       "不明なモードです: %s",
+	"--switch is for Linux machines so far": "--switch は、現在 Linux マシンだけに対応しています",
+	"nobody is logged in at the screen of this Mac as this user; log in there first": "この Mac の画面に、このユーザーでログインしていません。先にログインしてください",
+	"That Mac can be reached while it is awake and you are logged in at its screen.": "この Mac に接続できるのは、スリープしておらず、画面にログインしている間です。",
+	"sshd is not installed on this machine":                                          "このマシンに sshd がインストールされていません",
+	"ports 2222 to 2260 are all taken on this machine":                               "このマシンでは、2222 から 2260 までのポートがすべて使用中です",
 
 	// machines, and entering them
 	"%s  (you are a guest, until %s)":                           "%s  （招待されています。%s まで）",
@@ -332,7 +335,7 @@ var inJapaneseWords = map[string]string{
 	"the sshd at %s did not answer: %w":                                              "%s の sshd が応答しません: %s",
 	"the sshd at %s lets a client in with no credentials at all":                     "%s の sshd は、認証なしでログインできる設定です",
 	"the sshd at %s accepts logins by %s.\nServing it would open that login to anyone who gets past the relay.\nTurn it off (PasswordAuthentication no, KbdInteractiveAuthentication no), point --to at a key-only sshd,\nor pass --allow-password if you mean it": "%s の sshd は、%s でのログインを受け付けています。\nこのまま公開すると、中継サーバーを通過した人は誰でもそのログインを試せます。\nその方法を無効にするか（PasswordAuthentication no、KbdInteractiveAuthentication no）、鍵だけを受け付ける sshd を --to で指定してください。\nこのままでよい場合は --allow-password を付けてください",
-	"service is for Linux (systemd) so far; on this system run  nlink serve  yourself": "service は、現在 Linux（systemd）だけに対応しています。この OS では nlink serve を直接実行してください",
+	"service is for Linux and macOS so far; on this system run  nlink serve  yourself": "service は、現在 Linux と macOS だけに対応しています。この OS では nlink serve を直接実行してください",
 	"serving. It starts again by itself; see  nlink service status":                    "接続の受け付けを開始しました。再起動後も自動で開始します。状態は nlink service status で確認できます",
 	"note: %v": "注意: %s",
 	"removed. This machine is no longer reachable through the relay.\nKeys and settings are still in %s": "削除しました。中継サーバー経由でこのマシンに接続できなくなりました。\n鍵と設定は %s に残っています",
@@ -343,7 +346,7 @@ var inJapaneseWords = map[string]string{
 	// the switch
 	"it did not open: see  nlink service status":                                        "受け付けを開始できませんでした。nlink service status を確認してください",
 	"it may still be open: see  nlink service status":                                   "まだ受け付けている可能性があります。nlink service status を確認してください",
-	"%s is run on the machine to be reached (Linux)":                                    "%s は、接続先のマシン（Linux）で実行するコマンドです",
+	"%s is run on the machine to be reached (Linux or a Mac)":                           "%s は、接続先のマシン（Linux または Mac）で実行するコマンドです",
 	"this machine has no switch: it is always open.  nlink add --switch  gives it one":  "このマシンは、つねに接続を受け付ける設定です。切り替えられるようにするには、nlink add --switch で追加し直してください",
 	"it can be open for 1m to %s":                                                       "指定できる時間は、1m（1 分）から %s までです",
 	"this login came through the relay; the switch is for those who are at the machine": "中継サーバー経由でログインしています。受け付けの開始は、マシン側でのみ行えます",

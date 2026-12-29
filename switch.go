@@ -8,7 +8,6 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -143,8 +142,8 @@ func setSwitch(dir string, s switchState) error {
 		}
 	}
 	for range 100 {
-		up := systemctl("is-active", "--quiet", serveUnit) == nil
-		sshd := systemctl("is-active", "--quiet", sshdUnit) == nil
+		up := services.active(serveUnit)
+		sshd := services.active(sshdUnit)
 		if up == want && sshd == want {
 			return nil
 		}
@@ -173,8 +172,8 @@ func switchCommand(args []string) error {
 	if fs.NArg() > 0 {
 		return errors.New(usage)
 	}
-	if runtime.GOOS != "linux" {
-		return fmt.Errorf("%s is run on the machine to be reached (Linux)", args[0])
+	if !canBeReached() {
+		return fmt.Errorf("%s is run on the machine to be reached (Linux or a Mac)", args[0])
 	}
 	dir, err := linkDir()
 	if err != nil {
@@ -222,7 +221,7 @@ type statusReport struct {
 
 func status(dir string, asJSON bool) error {
 	r := statusReport{Switch: hasSwitch(dir), Recent: recent(dir, 20), Kept: keptSessions()}
-	r.Open = systemctl("is-active", "--quiet", serveUnit) == nil
+	r.Open = services.active(serveUnit)
 	if s, err := loadSwitch(dir); err == nil && r.Open {
 		r.Until = s.Until
 	}
