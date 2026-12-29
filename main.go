@@ -7,6 +7,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"flag"
@@ -30,7 +31,9 @@ import (
 const shortUsage = `Start:
   nlink config                             do the two below on a page in your browser
   nlink login                              add this computer to your account, in the browser
-  nlink add USER@ADDRESS --name home       add a Linux machine or Mac on this network, and call it home.
+  nlink add --name home                    print a command; it adds the machine it is run on, and calls it home.
+                                           For Windows, Mac and Linux
+  nlink add USER@ADDRESS --name home       the same for a Linux machine or Mac you can ssh to on this network.
                                            USER and ADDRESS are the machine's, as in  ssh USER@ADDRESS:
                                            nlink add admin@192.168.1.20 --name home
 
@@ -61,6 +64,7 @@ const usage = `usage, where you are:
   nlink login [<relay-url>]                add this computer to your account, in the browser (Google or Apple)
   nlink logout                             take this computer out of your account
   nlink setup <relay-url>                  for a relay of your own: save its URL (its token is read from stdin)
+  nlink add [--name NAME]                  print a command; it adds the machine it is run on (Windows, Mac, Linux)
   nlink add [USER@]ADDRESS [--name NAME] [-p PORT] [--switch | --always]
                                            put it on a Linux machine or Mac you can ssh to on this network. USER and
                                            ADDRESS are the machine's, written as for ssh;
@@ -78,8 +82,10 @@ const usage = `usage, where you are:
   nlink members promote NAME               let them add machines, invite and take out others; demote NAME undoes it
   nlink members forget NAME                take somebody out, and cut their connections
   nlink members leave                      go out yourself
-  nlink update [NAME...]                   put this computer's version of nlink on the machines, from anywhere; it cuts
-                                           their connections. A machine that cannot be reached afterwards goes back
+  nlink update                             get the newest nlink, for this computer and then for all your machines
+  nlink update NAME...                     put this computer's nlink on those machines, from anywhere. It cuts their
+                                           connections. A machine that cannot be reached afterwards goes back.
+                                           One with Windows gets the newest nlink by itself
   nlink usage                              after a login: what went through the relay this month, and the limit
   nlink account delete                     delete your account and what the relay keeps of it
   nlink forget NAME                        shut it out of the relay, and cut its connections
@@ -97,7 +103,7 @@ on a machine:
 on a machine, if you do not use add:
   nlink setup --machine <relay-url>        make this machine's key and print its id
   nlink serve [--to HOST:PORT]             let callers reach this machine's sshd
-  nlink service install [--own-sshd --key PUB]  keep serving across reboots (Linux with systemd, Mac)
+  nlink service install [--own-sshd --key PUB]  keep serving across reboots (Linux with systemd, Mac, Windows)
   nlink service status | uninstall
 and where you are:
   nlink enroll NAME ID                     let that machine wait at the relay, and call it NAME
@@ -109,7 +115,7 @@ after a login, enroll takes no ID: it asks for what this prints on the machine:
 var commands = []string{"setup", "add", "list", "forget", "serve", "service", "enroll", "connect", "receive", "help",
 	"open", "close", "status", "switch", "sshd", "prove", "login", "logout", "pcs", "usage", "account",
 	"config", "invite", "guests", "join", "guest", "redeem", "version", "licenses", "members", "roster",
-	"update", "replace", "settle"}
+	"update", "replace", "renew", "settle", "supervise"}
 
 func run(args []string) error {
 	if len(args) > 0 { // these touch nothing
@@ -152,6 +158,8 @@ func run(args []string) error {
 		return runSwitch(ctx, dir)
 	case "sshd": // for its unit
 		return runSSHD(args[1:])
+	case "supervise": // for the task of Windows
+		return supervise(args[1:])
 	case "receive":
 		return receive(os.Stdin, os.Stdout)
 	case "login":
@@ -183,7 +191,13 @@ func run(args []string) error {
 		return updateCommand(ctx, args[1:], stdout)
 	case "replace": // on a machine, for update
 		return replace(os.Stdout)
+	case "renew": // on a machine with Windows
+		return renew(ctx, os.Stdout)
 	case "settle":
+		if len(args) == 1 { // as a subsystem
+			sum, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+			args = append(args, strings.TrimSpace(sum))
+		}
 		if len(args) != 2 {
 			return errors.New(usage)
 		}

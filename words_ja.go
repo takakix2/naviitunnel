@@ -6,8 +6,10 @@ var inJapaneseWords = map[string]string{
 	shortUsage: `はじめに:
   nlink config                             ブラウザの画面で、下の 2 つを行う
   nlink login                              この PC をアカウントに追加する（ブラウザが開く）
+  nlink add --name home                    追加するマシンで実行するコマンドを表示する（home は表示名）。
+                                           Windows・Mac・Linux に対応
   nlink add ユーザー名@アドレス --name home
-                                           同じネットワークにある Linux マシンや Mac を、home という名前で追加する。
+                                           同じネットワークにあり ssh でログインできる Linux マシンや Mac を追加する。
                                            「ssh ユーザー名@アドレス」と同じ書き方で指定する:
                                            nlink add admin@192.168.1.20 --name home
 
@@ -38,6 +40,7 @@ var inJapaneseWords = map[string]string{
   nlink login [中継サーバーの URL]         この PC をアカウントに追加する（Google または Apple）
   nlink logout                             この PC をアカウントから外す
   nlink setup <中継サーバーの URL>         自分の中継サーバーを使う場合: URL を保存する（トークンは標準入力から読む）
+  nlink add [--name 名前]                  追加するマシンで実行するコマンドを表示する（Windows・Mac・Linux）
   nlink add [ユーザー名@]アドレス [--name 名前] [-p ポート] [--switch | --always]
                                            同じネットワークにあり ssh でログインできる Linux マシンや Mac を追加する。
                                            指定の仕方は ssh と同じ。
@@ -55,8 +58,10 @@ var inJapaneseWords = map[string]string{
   nlink members promote 名前               管理者にする（マシンの追加、招待、取り消しができる）。demote 名前 で戻す
   nlink members forget 名前                グループから外し、接続を切断する
   nlink members leave                      自分がグループから抜ける
-  nlink update [名前...]                   マシンの nlink を、この PC と同じバージョンに更新する（どこからでも）。
-                                           接続中の場合は切断される。更新後に接続できないマシンは、元のバージョンに戻る
+  nlink update                             nlink を最新のバージョンに更新する（この PC と、すべてのマシン）
+  nlink update 名前...                     指定したマシンの nlink を、この PC と同じバージョンに更新する（どこからでも）。
+                                           接続中の場合は切断される。更新後に接続できないマシンは、元のバージョンに戻る。
+                                           Windows のマシンは、公開中の最新のバージョンに更新される
   nlink usage                              今月、中継サーバーを通った通信量と上限
   nlink account delete                     アカウントと、中継サーバーにある情報を削除する
   nlink forget 名前                        マシンの登録を外し、接続を切断する
@@ -74,7 +79,7 @@ var inJapaneseWords = map[string]string{
 マシン側（add を使わない場合）:
   nlink setup --machine <中継サーバーの URL>  マシンの鍵を作り、ID を表示する
   nlink serve [--to ホスト:ポート]         このマシンの sshd への接続を受け付ける
-  nlink service install [--own-sshd --key 公開鍵]  再起動しても受け付ける（systemd の Linux、Mac）
+  nlink service install [--own-sshd --key 公開鍵]  再起動しても受け付ける（systemd の Linux、Mac、Windows）
   nlink service status | uninstall
 手元の PC（add を使わない場合）:
   nlink enroll 名前 ID                     そのマシンを、付けた名前で中継サーバーに登録する
@@ -119,8 +124,8 @@ var inJapaneseWords = map[string]string{
 	"There is one administrator. If they lose their computer, nobody can change the group:  nlink members promote NAME": "管理者が 1 人だけです。その人の PC が使えなくなると、グループを変更できなくなります。nlink members promote でもう 1 人を管理者にしてください",
 	"what your group is called, such as your company":                                                                   "グループの名前（会社名など）",
 	"what the others will call you, if the group is new":                                                                "グループを始めるときの自分の名前",
-	"do not ask":              "確認せずに進める",
-	"for a group: do not ask": "グループへの招待: 確認せずに参加する",
+	"do not ask": "確認せずに進める",
+	"for a group, and to be logged in to: do not ask":                      "グループへの招待: 確認せずに参加する",
 	"the group's name can have up to 60 letters, and none of  < > & \" \\": "グループ名は 60 文字までです。< > & \" \\ は使えません",
 	"the group is full: it can have up to %d members":                      "グループの人数が上限に達しています。メンバーは %s 人までです",
 	"the group is full": "グループの人数が上限に達しています。グループの管理者に連絡してください",
@@ -134,6 +139,18 @@ var inJapaneseWords = map[string]string{
 	"%s  added %s  (not in the group: nlink pcs invite)":                                      "%s  追加 %s  （グループ未参加: nlink pcs invite で追加できます）",
 
 	// update
+	"could not see whether there is a newer version: %v":    "新しいバージョンを確認できませんでした: %s",
+	"this computer is up to date (%s)":                      "この PC は最新です（%s）",
+	"updating this computer to %s...":                       "この PC を %s に更新しています…",
+	"this computer was updated to %s":                       "この PC を %s に更新しました",
+	"the server answered %d":                                "サーバーの応答: %s",
+	"could not download it: %w":                             "ダウンロードできませんでした: %s",
+	"it is larger than it can be":                           "サイズが大きすぎます",
+	"the download is not signed by us; nothing was changed": "ダウンロードしたファイルの署名が正しくありません。何も変更していません",
+	"the download has no %s":                                "ダウンロードしたファイルに %s がありません",
+	"the new program does not run here":                     "新しいバージョンは、この PC で動作しません",
+	"this nlink is not the one in ~/.nlink/bin, so it is left as it is. This installs the new one:\n\n  %s": "この nlink は ~/.nlink/bin のものではないため、更新しません。次のコマンドで新しいバージョンをインストールできます:\n\n  %s",
+	"this login came through nlink itself. Update this machine from your own computer: nlink update NAME":   "このログインは nlink を経由しています。自分の PC から更新してください: nlink update 名前",
 	"%s was updated":                "%s を更新しました",
 	"%s is up to date":              "%s は最新です",
 	"%s was not updated: %v":        "%s を更新できませんでした: %s",
@@ -184,20 +201,41 @@ var inJapaneseWords = map[string]string{
 	"stopped on the page": "画面で中止しました",
 
 	// adding machines
-	"usage: nlink add [USER@]ADDRESS [--name NAME] [-p PORT] [--switch | --always]\nUSER and ADDRESS are the machine's, as in  ssh USER@ADDRESS": "使い方: nlink add [ユーザー名@]アドレス [--name 名前] [-p ポート] [--switch | --always]\nユーザー名とアドレスは、追加するマシンのものです（ssh ユーザー名@アドレス と同じ）",
-	"--switch and --always are opposites":                                                                   "--switch と --always は同時に指定できません",
-	"Checking the connection...":                                                                            "接続を確認しています...",
-	"Added %s. Connect from anywhere with:\n\n  nlink %s":                                                   "%s を追加しました。どこからでも、次のコマンドで接続できます。\n\n  nlink %s",
-	"could not add %s: %w":                                                                                  "%s を追加できませんでした: %s",
-	"installed, but the connection check failed: %w":                                                        "インストールしましたが、接続を確認できませんでした: %s",
-	"installed, but logging in failed: %w":                                                                  "インストールしましたが、ログインできませんでした: %s",
-	"could not log in there, or it has no sh":                                                               "マシンにログインできないか、マシンに sh がありません",
+	"usage: nlink add [[USER@]ADDRESS] [--name NAME] [-p PORT] [--switch | --always]\nUSER and ADDRESS are the machine's, as in  ssh USER@ADDRESS. Without them it prints a line to run on the machine": "使い方: nlink add [[ユーザー名@]アドレス] [--name 名前] [-p ポート] [--switch | --always]\nユーザー名とアドレスは、追加するマシンのものです（ssh ユーザー名@アドレス と同じ）。省略すると、追加するマシンで実行するコマンドを表示します",
+	"Run this on the machine; it needs nlink first:\n\n  %s":           "追加するマシンで、次のコマンドを実行してください（nlink が必要です）。\n\n  %s",
+	"Run this on the machine to add, within 10 minutes.":               "追加するマシンで、次のコマンドを 10 分以内に実行してください。",
+	"Linux or Mac:\n\n  %s":                                            "Linux / Mac:\n\n  %s",
+	"Waiting for it...":                                                "実行されるのを待っています...",
+	"%s is %s on %s":                                                   "%1: %3 のユーザー %2",
+	"nobody ran it on the machine in time. Start again for a new line": "時間内に実行されませんでした。もう一度実行して、新しいコマンドを表示してください",
+	"--switch needs the machine's address":                             "--switch を使うには、マシンのアドレスを指定してください",
+	"the user name %q has a space in it, and nlink cannot log in with that. Use another user of this computer": "ユーザー名 %s に空白が含まれているため、nlink ではログインできません。この PC の別のユーザーで実行してください",
+	"nlink cannot log in with the user name %q. Use another user of this computer":                             "nlink では、ユーザー名 %s でログインできません。この PC の別のユーザーで実行してください",
+	"that code is for another relay":                                                                 "別の中継サーバー用のコードです",
+	"that code has been used already. Ask for a new one":                                             "このコードは使用済みです。新しいコードを受け取ってください",
+	"there is no terminal to ask at whether this computer may be logged in to; if it may, add --yes": "確認を表示できるターミナルがありません。ログインを許可する場合は --yes を付けてください",
+	"The computer %q asks to log in to this one (%s) from anywhere, as %s.\nIt could do all that %s can do here. Only agree if you or someone you trust made this code. Agree? [y/N]": "PC %s が、このマシン（%s）にユーザー %s としてログインできるようになります。\nユーザー %s が行えるすべての操作が可能になります。自分または信頼できる人が発行したコードの場合だけ、許可してください。許可しますか? [y/N]",
+	"Done. %q can log in to this computer from anywhere now.\nTo end that:  %s service uninstall":                                                                                     "追加しました。PC %s から、どこからでもこのマシンにログインできます。\n解除するコマンド:  %s service uninstall",
+	"the computer that made the code did not answer. Start again there":                                                                                                               "コードを発行した PC から応答がありません。その PC でもう一度やり直してください",
+	"That PC can be reached while it is awake and you are signed in to Windows.":                                                                                                      "この PC には、スリープ中でなく、Windows にサインインしている間に接続できます。",
+	"Getting OpenSSH from Microsoft...":                         "Microsoft から OpenSSH をダウンロードしています...",
+	"cannot get OpenSSH from Microsoft: %w":                     "Microsoft から OpenSSH をダウンロードできませんでした: %s",
+	"it was not started again yet":                              "まだ再起動していません",
+	"the last update is not settled yet; try again in a minute": "前の更新の確認が終わっていません。1 分ほど待ってから、もう一度実行してください",
+	"could not see whether there is a newer version: %w":        "新しいバージョンを確認できませんでした: %s",
+	"--switch and --always are opposites":                       "--switch と --always は同時に指定できません",
+	"Checking the connection...":                                "接続を確認しています...",
+	"Added %s. Connect from anywhere with:\n\n  nlink %s":       "%s を追加しました。どこからでも、次のコマンドで接続できます。\n\n  nlink %s",
+	"could not add %s: %w":                                      "%s を追加できませんでした: %s",
+	"installed, but the connection check failed: %w":            "インストールしましたが、接続を確認できませんでした: %s",
+	"installed, but logging in failed: %w":                      "インストールしましたが、ログインできませんでした: %s",
+	"could not log in there, or it has no sh. A machine with Windows is added with  nlink add --name NAME": "マシンにログインできないか、マシンに sh がありません。Windows のマシンは nlink add --name 名前 で追加してください",
 	"sending the program: %w":                                                                               "プログラムを送信できませんでした: %s",
 	"it stopped answering":                                                                                  "マシンからの応答がなくなりました",
 	"unexpected reply: %q":                                                                                  "予期しない応答です: %s",
 	"unexpected reply: no usable host key or user":                                                          "予期しない応答です: ホスト鍵またはユーザー名がありません",
 	"unexpected reply: the machine signed no proof":                                                         "予期しない応答です: マシンの署名がありません",
-	"it runs %q; only Linux machines and Macs can be added so far":                                          "このマシンの OS は %s です。現在、追加できるのは Linux マシンと Mac だけです",
+	"it runs %q; only Linux machines and Macs can be added over ssh":                                        "このマシンの OS は %s です。SSH で追加できるのは Linux マシンと Mac です",
 	"%w; choose one with --name":                                                                            "%s。--name で名前を指定してください",
 	"%s is already another machine; choose another with --name":                                             "%s は別のマシンの名前です。--name で別の名前を指定してください",
 	"%s is already another machine; pick another name, or  nlink forget %s  first":                          "%s は別のマシンの名前です。別の名前にするか、先に nlink forget %s を実行してください",
@@ -335,8 +373,8 @@ var inJapaneseWords = map[string]string{
 	"the sshd at %s did not answer: %w":                                              "%s の sshd が応答しません: %s",
 	"the sshd at %s lets a client in with no credentials at all":                     "%s の sshd は、認証なしでログインできる設定です",
 	"the sshd at %s accepts logins by %s.\nServing it would open that login to anyone who gets past the relay.\nTurn it off (PasswordAuthentication no, KbdInteractiveAuthentication no), point --to at a key-only sshd,\nor pass --allow-password if you mean it": "%s の sshd は、%s でのログインを受け付けています。\nこのまま公開すると、中継サーバーを通過した人は誰でもそのログインを試せます。\nその方法を無効にするか（PasswordAuthentication no、KbdInteractiveAuthentication no）、鍵だけを受け付ける sshd を --to で指定してください。\nこのままでよい場合は --allow-password を付けてください",
-	"service is for Linux and macOS so far; on this system run  nlink serve  yourself": "service は、現在 Linux と macOS だけに対応しています。この OS では nlink serve を直接実行してください",
-	"serving. It starts again by itself; see  nlink service status":                    "接続の受け付けを開始しました。再起動後も自動で開始します。状態は nlink service status で確認できます",
+	"service is for Linux, macOS and Windows; on this system run  nlink serve  yourself": "service は、Linux と macOS と Windows に対応しています。この OS では nlink serve を直接実行してください",
+	"serving. It starts again by itself; see  nlink service status":                      "接続の受け付けを開始しました。再起動後も自動で開始します。状態は nlink service status で確認できます",
 	"note: %v": "注意: %s",
 	"removed. This machine is no longer reachable through the relay.\nKeys and settings are still in %s": "削除しました。中継サーバー経由でこのマシンに接続できなくなりました。\n鍵と設定は %s に残っています",
 	"port %d is taken on this machine; pick another with --port":                                         "ポート %s は使用中です。--port で別のポートを指定してください",
@@ -346,7 +384,7 @@ var inJapaneseWords = map[string]string{
 	// the switch
 	"it did not open: see  nlink service status":                                        "受け付けを開始できませんでした。nlink service status を確認してください",
 	"it may still be open: see  nlink service status":                                   "まだ受け付けている可能性があります。nlink service status を確認してください",
-	"%s is run on the machine to be reached (Linux or a Mac)":                           "%s は、接続先のマシン（Linux または Mac）で実行するコマンドです",
+	"%s is run on the machine to be reached (Linux, a Mac or Windows)":                  "%s は、接続先のマシン（Linux・Mac・Windows）で実行するコマンドです",
 	"this machine has no switch: it is always open.  nlink add --switch  gives it one":  "このマシンは、つねに接続を受け付ける設定です。切り替えられるようにするには、nlink add --switch で追加し直してください",
 	"it can be open for 1m to %s":                                                       "指定できる時間は、1m（1 分）から %s までです",
 	"this login came through the relay; the switch is for those who are at the machine": "中継サーバー経由でログインしています。受け付けの開始は、マシン側でのみ行えます",

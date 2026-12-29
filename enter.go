@@ -75,7 +75,7 @@ func sshAsking(every int, name string, m machine, args ...string) (*exec.Cmd, er
 		"-o", "IdentitiesOnly=yes",
 		"-o", "PreferredAuthentications=publickey",
 		"-o", fmt.Sprintf("ServerAliveInterval=%d", every),
-		"-l", m.User,
+		"-l", readUser(m.User),
 		name, // no "--" before it, so that args can begin with options for ssh, as in  ssh NAME -t COMMAND
 	}
 	cmd := exec.Command("ssh", append(o, args...)...)

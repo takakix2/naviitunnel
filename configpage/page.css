@@ -67,6 +67,14 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; font-family
 h3 { margin: 20px 0 0; font-size: 15px; }
 .command code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .inline { display: flex; gap: 8px; margin-top: 12px; }
+#updateWork .outcome { margin: 0 0 12px; }
+#version { text-align: center; }
+.choice { display: flex; gap: 8px; margin-top: 12px; }
+.choice button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+#lines h3 { margin-top: 14px; }
+#lines .command { display: flex; margin-top: 4px; }
+#lines .command code { flex: 1; min-width: 0; }
+#lines .command button { white-space: nowrap; }
 #qAgain, #pcButton { margin-top: 8px; }
 #opensList { overflow-wrap: anywhere; }
 .outcome p { white-space: pre-wrap; }

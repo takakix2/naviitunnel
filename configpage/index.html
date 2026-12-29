@@ -47,6 +47,16 @@
       </button>
     </section>
 
+    <section id="updatePart" hidden>
+      <div id="updateRow" class="row"><span><strong id="newer"></strong> <a id="changes" target="_blank" rel="noreferrer" data-t="changes"></a></span><button id="update" class="main" data-t="update"></button></div>
+      <p id="updateError" class="error" role="alert" hidden></p>
+      <div id="updateWork"></div>
+      <div id="updateMore" hidden>
+        <p class="muted" data-t="updateMachinesNote"></p>
+        <button id="updateMachines" class="main" data-t="updateMachines"></button>
+      </div>
+    </section>
+
     <div id="elseWork"></div>
 
     <section id="machinesPart" hidden>
@@ -58,7 +68,11 @@
 
     <section id="addPart" hidden>
       <h2 data-t="add"></h2>
-      <p class="muted" data-t="addNote"></p>
+      <div id="how" class="choice" role="group">
+        <button type="button" data-how="code" data-t="byCode"></button>
+        <button type="button" data-how="ssh" data-t="bySSH"></button>
+      </div>
+      <p id="addNote" class="muted"></p>
       <div id="addWork">
         <div id="work">
           <div id="outcome" class="outcome" role="status" hidden>
@@ -68,6 +82,7 @@
           </div>
           <div id="job" aria-live="polite" hidden>
             <p id="step"></p>
+            <div id="lines" hidden></div>
             <form id="question" hidden>
               <p id="qText"></p>
               <code id="qPrint" class="print"></code>
@@ -81,11 +96,11 @@
       </div>
       <form id="form" autocomplete="off">
         <div class="fields">
-          <label><span data-t="user"></span><input name="user" placeholder="admin" autocapitalize="none" spellcheck="false"></label>
-          <label><span data-t="host"></span><input name="host" placeholder="192.168.1.20" autocapitalize="none" spellcheck="false" required></label>
+          <label class="ssh"><span data-t="user"></span><input name="user" placeholder="admin" autocapitalize="none" spellcheck="false"></label>
+          <label class="ssh"><span data-t="host"></span><input name="host" placeholder="192.168.1.20" autocapitalize="none" spellcheck="false" required></label>
           <label><span data-t="name"></span><input name="name" placeholder="home" autocapitalize="none" spellcheck="false"></label>
         </div>
-        <details>
+        <details class="ssh">
           <summary data-t="more"></summary>
           <label class="short"><span data-t="port"></span><input name="port" type="number" min="1" max="65535" value="22"></label>
           <label class="tick"><input name="switch" type="checkbox"><span data-t="switch"></span></label>
@@ -99,7 +114,7 @@
           </div>
         </fieldset>
         <p id="formError" class="error" role="alert" hidden></p>
-        <button class="main" data-t="addButton"></button>
+        <button id="addButton" class="main"></button>
       </form>
     </section>
 
@@ -147,6 +162,7 @@
       <p id="codeError" class="error" role="alert" hidden></p>
     </section>
   </div>
+  <p id="version" class="muted"></p>
 </main>
 </body>
 </html>

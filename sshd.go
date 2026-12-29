@@ -3,6 +3,9 @@ package main
 // The sshd that only the relay leads to: this program's own, on 127.0.0.1 and for keys only.
 
 import (
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"net"
@@ -10,6 +13,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -17,6 +22,11 @@ import (
 )
 
 func sshdConfig(dir string, port int) string {
+	pam, own := "UsePAM no\n", ""
+	if runtime.GOOS == "windows" {
+		dir, pam = filepath.ToSlash(dir), "" // it has none, and says so in the log at every start
+		own = ownSubsystems(filepath.ToSlash(programPath(dir)))
+	}
 	return fmt.Sprintf(`# Written by nlink. Only the keys in authorized_keys next to this file can log in.
 Port %d
 ListenAddress 127.0.0.1
@@ -27,21 +37,28 @@ AuthenticationMethods publickey
 PubkeyAuthentication yes
 PasswordAuthentication no
 KbdInteractiveAuthentication no
-UsePAM no
-DisableForwarding yes
+%[3]sDisableForwarding yes
 Subsystem sftp internal-sftp
-`, port, dir)
+%[4]s`, port, dir, pam, own)
 }
 
 func findSSHD() (string, error) {
-	if p, err := exec.LookPath("sshd"); err == nil {
+	usual := []string{"/usr/sbin/sshd"}
+	if runtime.GOOS == "windows" {
+		// The one that came with nlink is before Windows' own, which most PCs do not have, and which is years older.
+		usual = []string{filepath.Join(os.Getenv("SystemRoot"), "System32", "OpenSSH", "sshd.exe")}
+		if dir, err := linkDir(); err == nil {
+			usual = slices.Insert(usual, 0, filepath.Join(dir, "openssh", "sshd.exe"))
+		}
+	} else if p, err := exec.LookPath("sshd"); err == nil {
 		return p, nil
 	}
-	const usual = "/usr/sbin/sshd"
-	if _, err := os.Stat(usual); err != nil {
-		return "", errors.New("sshd is not installed on this machine")
+	for _, p := range usual {
+		if _, err := os.Stat(p); err == nil {
+			return p, nil
+		}
 	}
-	return usual, nil
+	return "", errors.New("sshd is not installed on this machine")
 }
 
 // ensureHostKey returns the public host key of our own sshd, making the key the first time.
@@ -51,8 +68,16 @@ func ensureHostKey(dir string) (string, error) {
 		return "", err
 	}
 	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-		if out, err := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", path).CombinedOutput(); err != nil {
-			return "", fmt.Errorf("ssh-keygen: %s", out)
+		_, key, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			return "", err
+		}
+		block, err := ssh.MarshalPrivateKey(key, "")
+		if err != nil {
+			return "", err
+		}
+		if err := writePrivate(path, pem.EncodeToMemory(block)); err != nil {
+			return "", err
 		}
 	}
 	b, err := os.ReadFile(path)
@@ -155,6 +180,9 @@ func runSSHD(args []string) error {
 	}
 	dir, err := linkDir()
 	if err != nil {
+		return err
+	}
+	if err := endTogether(); err != nil { // else sshd would go on alone, and keep its port
 		return err
 	}
 	argv := []string{"-D", "-e", "-f", filepath.Join(dir, "sshd_config")}

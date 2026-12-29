@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -29,14 +30,19 @@ type keeper interface {
 }
 
 var services = func() keeper {
-	if runtime.GOOS == "darwin" {
+	switch runtime.GOOS {
+	case "darwin":
 		return launchd{}
+	case "windows":
+		return tasks{}
 	}
 	return systemd{}
 }()
 
 // canBeReached tells whether this system can be a machine, and not only the computer one sits at.
-func canBeReached() bool { return runtime.GOOS == "linux" || runtime.GOOS == "darwin" }
+func canBeReached() bool {
+	return slices.Contains([]string{"linux", "darwin", "windows"}, runtime.GOOS)
+}
 
 const (
 	serveUnit = "nlink.service"
@@ -118,11 +124,23 @@ func copySelf(dest string) error {
 	if err != nil {
 		return err
 	}
+	if err := os.Rename(tmp.Name(), dest); err == nil || runtime.GOOS != "windows" {
+		return err
+	}
+	// One that is running cannot be replaced there, but it can be moved out of the way.
+	if err := os.Rename(dest, tmp.Name()+".old"); err != nil {
+		return err
+	}
 	return os.Rename(tmp.Name(), dest)
 }
 
 // programPath is where add puts this program on a machine.
-func programPath(dir string) string { return filepath.Join(dir, "bin", "nlink") }
+func programPath(dir string) string {
+	if runtime.GOOS == "windows" {
+		return filepath.Join(dir, "bin", "nlink.exe")
+	}
+	return filepath.Join(dir, "bin", "nlink")
+}
 
 func unitDir(home string) string { return filepath.Join(home, ".config", "systemd", "user") }
 
@@ -247,7 +265,7 @@ func service(args []string) error {
 		return errors.New(usage)
 	}
 	if !canBeReached() {
-		return errors.New("service is for Linux and macOS so far; on this system run  nlink serve  yourself")
+		return errors.New("service is for Linux, macOS and Windows; on this system run  nlink serve  yourself")
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {

@@ -11,13 +11,18 @@ const words = {
     loginNote: "Google または Apple アカウントでログインします。完了すると、この画面に戻ります。",
     loginFailed: "ログインに失敗しました。",
     machines: "登録済みのマシン", none: "登録されているマシンはありません。",
-    add: "マシンの追加", addNote: "SSH でログインできる Linux マシンや Mac を、接続先に追加します。追加するときだけ、この PC と同じネットワーク上にある必要があります。ユーザー名は、SSH の設定ファイルにあれば省略できます。",
+    add: "マシンの追加", byCode: "コードで追加", bySSH: "SSH で追加",
+    note_code: "追加するマシンで 1 行のコマンドを実行して登録します。Windows、Mac、Linux に対応しています。ユーザー名や IP アドレスは不要です。",
+    note_ssh: "SSH でログインできる Linux マシンや Mac を、接続先に追加します。追加するときだけ、この PC と同じネットワーク上にある必要があります。ユーザー名は、SSH の設定ファイルにあれば省略できます。",
     user: "マシンのユーザー名", host: "マシンの IP アドレスまたはホスト名", name: "表示名（省略可）", more: "詳細設定", port: "SSH ポート",
     switch: "マシン側で nlink open を実行したときだけ、一定時間接続を許可する（Linux のみ）",
     newKey: "パスフレーズの設定",
     newKeyNote: "この PC 用の SSH 鍵を作成し、パスフレーズで保護します。省略もできますが、その場合、この PC を使える人は誰でもすべてのマシンに接続できます。",
     pass: "パスフレーズ", pass2: "パスフレーズ（確認）", passDiffer: "パスフレーズが一致しません。",
-    addButton: "追加",
+    button_code: "コマンドを表示", button_ssh: "追加",
+    waiting: "追加するマシンで、次のコマンドを 10 分以内に実行してください。コードは 1 回だけ使用できます。", registering: "登録しています…",
+    for_windows: "Windows", for_unix: "Mac / Linux", for_: "nlink をインストール済みのマシン",
+    windowsNote: "Windows では PowerShell を使用してください。管理者権限は不要です。", waitingNote: "実行されるのを待っています…",
     connecting: "マシンに接続しています…", installing: "nlink をインストールしています…", checking: "中継サーバー経由の接続を確認しています…",
     hostText: "このマシンには初めて接続します。フィンガープリントを確認してください。",
     hostHint: "マシン側で次のコマンドを実行し、表示が一致することを確認してください。\nssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub",
@@ -26,6 +31,9 @@ const words = {
     secretHint: "SSH 接続にのみ使用し、保存しません。", wrong: "認証に失敗しました。もう一度入力してください。", send: "続行",
     added: "{0} を追加しました。ターミナルで次のコマンドを実行すると接続できます。", stopped: "キャンセルしました。", failed: "追加に失敗しました。",
     copy: "コピー", copied: "コピーしました", yes: "接続可能", no: "応答なし", checkingOne: "確認中…",
+    newer: "新しいバージョン {0} があります", changes: "変更点", update: "更新", updating: "更新しています…",
+    done_update: "この PC の nlink を {0} に更新しました。", "done_update-machines": "登録済みのマシンの更新が終わりました。",
+    updateMachines: "登録済みのマシンも更新", updateMachinesNote: "登録済みのマシンの nlink も、同じバージョンに更新してください。接続中の場合は切断されます。",
     guest: "招待されたマシン（有効期限: {0}）", notHere: "この PC からは未設定です。",
     notInAccount: "アカウント未登録", other: "アカウントでの表示名: {0}",
     usage: "今月の使用量: {0} / {1}", usageNoLimit: "今月の使用量: {0}", over: "上限に達しました。中継サーバー経由の接続は約 20 MB で切断されます。",
@@ -67,13 +75,18 @@ const words = {
     loginNote: "Log in with a Google or Apple account. You return to this page when it is done.",
     loginFailed: "Login failed.",
     machines: "Machines", none: "No machines yet.",
-    add: "Add a machine", addNote: "Add a Linux machine or Mac that accepts SSH logins. It must be on the same network as this computer, but only while you add it. You can leave out the user name if it is in your SSH config file.",
+    add: "Add a machine", byCode: "With a code", bySSH: "Over SSH",
+    note_code: "Run one command on the machine to add it. Works with Windows, Mac and Linux. No user name or IP address is needed.",
+    note_ssh: "Add a Linux machine or Mac that accepts SSH logins. It must be on the same network as this computer, but only while you add it. You can leave out the user name if it is in your SSH config file.",
     user: "User name on the machine", host: "IP address or host name", name: "Name (optional)", more: "Advanced", port: "SSH port",
     switch: "Allow connections only for a limited time after nlink open is run on the machine (Linux only)",
     newKey: "Set a passphrase",
     newKeyNote: "An SSH key is created for this computer and protected with the passphrase. You can leave it empty, but then anyone who can use this computer can connect to all your machines.",
     pass: "Passphrase", pass2: "Confirm passphrase", passDiffer: "The passphrases do not match.",
-    addButton: "Add",
+    button_code: "Show the command", button_ssh: "Add",
+    waiting: "Run this command on the machine within 10 minutes. The code works once.", registering: "Registering…",
+    for_windows: "Windows", for_unix: "Mac / Linux", for_: "A machine with nlink installed",
+    windowsNote: "On Windows, use PowerShell. No administrator is needed.", waitingNote: "Waiting for it to be run…",
     connecting: "Connecting to the machine…", installing: "Installing nlink…", checking: "Checking the connection through the relay…",
     hostText: "This is the first connection to this machine. Verify its fingerprint.",
     hostHint: "Run this command on the machine and make sure the output matches:\nssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub",
@@ -82,6 +95,9 @@ const words = {
     secretHint: "Used only for the SSH connection, and not saved.", wrong: "Authentication failed. Please try again.", send: "Continue",
     added: "{0} was added. Run this command in a terminal to connect:", stopped: "Cancelled.", failed: "The machine could not be added.",
     copy: "Copy", copied: "Copied", yes: "Available", no: "No response", checkingOne: "Checking…",
+    newer: "Version {0} is available", changes: "What is new", update: "Update", updating: "Updating…",
+    done_update: "nlink on this computer was updated to {0}.", "done_update-machines": "The machines were updated.",
+    updateMachines: "Update the machines too", updateMachinesNote: "Update nlink on your machines to the same version as well. Their connections are cut.",
     guest: "Shared with you (until {0})", notHere: "Not set up on this computer.",
     notInAccount: "Not in your account", other: "Name in your account: {0}",
     usage: "Used this month: {0} / {1}", usageNoLimit: "Used this month: {0}", over: "The limit is reached. Connections through the relay end after about 20 MB.",
@@ -126,11 +142,12 @@ const help = {
       ["nlink invite NAME --name GUEST --for 7d", "ほかの人を招待する。相手に送る 1 行が表示される"],
       ["nlink guests NAME", "招待した人の一覧を表示する"],
       ["nlink forget NAME", "マシンの登録を外す。接続中の場合は切断される"],
+      ["nlink update", "nlink を最新のバージョンに更新する（この PC と、すべてのマシン）"],
       ["nlink pcs", "アカウントに登録されている PC の一覧を表示する"],
     ],
     answers: [
-      ["マシンが「応答なし」になる", "マシンの電源とインターネット接続を確認してください。nlink open で受け付けるように設定したマシンは、マシン側で nlink open を実行するまで接続できません。Mac に接続できるのは、スリープしておらず、画面にログインしている間です。"],
-      ["マシンを追加できない", "同じネットワークに接続し、この PC のターミナルで「ssh ユーザー名@アドレス」を実行してログインできるか確認してください。ログインできない場合は、マシンの SSH サーバーが動作しているか確認してください。Ubuntu では sudo apt install openssh-server でインストールできます。Mac では「システム設定」→「一般」→「共有」の「リモートログイン」をオンにします。"],
+      ["マシンが「応答なし」になる", "マシンの電源とインターネット接続を確認してください。nlink open で受け付けるように設定したマシンは、マシン側で nlink open を実行するまで接続できません。Mac と Windows に接続できるのは、スリープしておらず、画面にログインしている間です。"],
+      ["SSH でマシンを追加できない", "「コードで追加」なら、SSH の設定は不要です。SSH で追加する場合は、同じネットワークに接続し、この PC のターミナルで「ssh ユーザー名@アドレス」を実行してログインできるか確認してください。ログインできない場合は、マシンの SSH サーバーが動作しているか確認してください。Ubuntu では sudo apt install openssh-server でインストールできます。Mac では「システム設定」→「一般」→「共有」の「リモートログイン」をオンにします。"],
       ["「この PC からは未設定です」と表示される", "別の PC で追加したマシンです。この PC からも接続するには、その PC の「自分の別の PC」でコードを作成し、この PC で入力してください。"],
       ["メンバーがグループを抜けたら", "「グループから外す」を実行すると、その人はすべてのマシンに接続できなくなり、接続中の場合は切断されます。電源が入っていないマシンには、次につながったときに反映されます。"],
       ["マシンの IP アドレスがわからない", "マシン側で hostname -I を実行すると表示されます。"],
@@ -146,11 +163,12 @@ const help = {
       ["nlink invite NAME --name GUEST --for 7d", "Invite someone. It prints one line to send to them"],
       ["nlink guests NAME", "List who was invited"],
       ["nlink forget NAME", "Remove a machine, and cut its connections"],
+      ["nlink update", "Get the newest nlink, for this computer and all your machines"],
       ["nlink pcs", "List the computers of your account"],
     ],
     answers: [
-      ["A machine shows \"No response\"", "Check that it is on and connected to the internet. A machine set to be opened with nlink open accepts no connections until that is run on it. A Mac can be reached while it is awake and you are logged in at its screen."],
-      ["A machine cannot be added", "Join the same network and check that you can log in with \"ssh USER@ADDRESS\" in a terminal on this computer. If not, check that the machine's SSH server is running. On Ubuntu, sudo apt install openssh-server installs it. On a Mac, turn on Remote Login in System Settings > General > Sharing."],
+      ["A machine shows \"No response\"", "Check that it is on and connected to the internet. A machine set to be opened with nlink open accepts no connections until that is run on it. A Mac or a Windows PC can be reached while it is awake and you are logged in at its screen."],
+      ["A machine cannot be added over SSH", "\"With a code\" needs no SSH settings. To add it over SSH, join the same network and check that you can log in with \"ssh USER@ADDRESS\" in a terminal on this computer. If not, check that the machine's SSH server is running. On Ubuntu, sudo apt install openssh-server installs it. On a Mac, turn on Remote Login in System Settings > General > Sharing."],
       ["\"Not set up on this computer\" is shown", "The machine was added on another computer. To connect from this one too, create a code under \"Another computer of yours\" there, and enter it here."],
       ["Someone leaves the team", "Use \"Remove from group\". They can no longer connect to any machine, and open connections are cut. A machine that is off follows when it is back."],
       ["The machine's IP address is not known", "Run hostname -I on the machine to see it."],
@@ -166,9 +184,25 @@ const $ = (id) => document.getElementById(id);
 const show = (id, on) => { $(id).hidden = !on; };
 const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; show(id, text !== ""); };
 
+let how = "code"; // to add a machine: with a code, or over ssh
+function drawHow() {
+  for (const e of document.querySelectorAll("[data-how]")) e.setAttribute("aria-pressed", String(e.dataset.how === how));
+  for (const e of document.querySelectorAll("#form .ssh")) e.hidden = how !== "ssh";
+  $("form").elements.host.required = how === "ssh";
+  $("addNote").textContent = t("note_" + how);
+  $("addButton").textContent = t("button_" + how);
+}
+$("how").onclick = (event) => {
+  if (!event.target.dataset.how) return;
+  how = event.target.dataset.how;
+  put("formError", "");
+  drawHow();
+};
+
 function speak() {
   document.documentElement.lang = lang;
   for (const e of document.querySelectorAll("[data-t]")) e.textContent = t(e.dataset.t);
+  drawHow();
   for (const e of document.querySelectorAll("[data-lang]")) e.setAttribute("aria-pressed", String(e.dataset.lang === lang));
 }
 speak();
@@ -474,7 +508,7 @@ $("form").onsubmit = async (event) => {
   }
   const what = {
     user: f.user.value.trim(), host: f.host.value.trim(), name: f.name.value.trim(),
-    port: Number(f.port.value) || 22, switch: f.switch.checked, pass: state.hasKey ? "" : f.pass.value,
+    port: Number(f.port.value) || 22, switch: f.switch.checked, code: how === "code", pass: state.hasKey ? "" : f.pass.value,
   };
   try {
     await api("add", what);
@@ -483,10 +517,10 @@ $("form").onsubmit = async (event) => {
   } catch (e) {
     put("formError", words[lang]["bad_" + e.code] || e.message);
     if (e.code === "oldssh") {
-      const parts = ["nlink add " + (what.user && what.user + "@") + what.host];
+      const parts = [what.code ? "nlink add" : "nlink add " + (what.user && what.user + "@") + what.host];
       if (what.name) parts.push("--name " + what.name);
-      if (what.port !== 22) parts.push("-p " + what.port);
-      if (what.switch) parts.push("--switch");
+      if (!what.code && what.port !== 22) parts.push("-p " + what.port);
+      if (!what.code && what.switch) parts.push("--switch");
       $("formError").append(document.createElement("br"), command(parts.join(" ")));
     }
   }
@@ -515,13 +549,60 @@ $("stop").onclick = async () => {
 let asked = 0, outcomeOf = 0, wasDone = true, wasLogged = null;
 
 // Where a job is shown: with what started it.
-const place = { add: "addWork", pc: "pcWork", join: "codeWork", guest: "codeWork" };
+const place = { update: "updateWork", "update-machines": "updateWork", add: "addWork", pc: "pcWork", join: "codeWork", guest: "codeWork" };
+
+const updateJob = (j) => Boolean(j) && j.do.startsWith("update");
+
+function drawUpdate(s) {
+  const own = updateJob(s.job);
+  show("updatePart", Boolean(s.newer) || own);
+  show("updateRow", Boolean(s.newer) && !(own && !s.job.done));
+  if (s.newer) {
+    put("newer", t("newer", s.newer.version));
+    $("changes").href = "https://updates.navii.online/naviitunnel/#" + s.newer.version;
+  }
+  show("updateMore", own && s.job.done && Boolean(s.job.machines));
+  put("version", "NaviiTunnel " + s.version);
+}
+for (const [id, path] of [["update", "update"], ["updateMachines", "update-machines"]]) {
+  $(id).onclick = async () => {
+    let why = "";
+    try { await api(path); } catch (e) { why = words[lang]["bad_" + e.code] || e.message; }
+    await refresh();
+    put("updateError", why);
+  };
+}
+
+let byCode = false, linesOf = 0;
+
+function drawLines(j) {
+  show("lines", true);
+  if (linesOf === j.id && !redraw) return; // drawn anew, the button would lose its "copied"
+  linesOf = j.id;
+  $("lines").replaceChildren();
+  const say = (tag, text) => {
+    const e = document.createElement(tag);
+    if (tag === "p") e.className = "muted";
+    e.textContent = text;
+    $("lines").append(e);
+  };
+  for (const l of j.lines) {
+    say("h3", t("for_" + l.for));
+    $("lines").append(command(l.text));
+    if (l.for === "windows") say("p", t("windowsNote"));
+  }
+  say("p", t("waitingNote"));
+}
 
 function drawJob(j) {
   const running = Boolean(j) && !j.done;
   show("job", running);
   show("form", !running);
-  for (const b of document.querySelectorAll("#membersPart button, #pcButton, #codePart button")) {
+  show("how", !running);
+  show("addNote", !(running && j.do === "add"));
+  if (running && j.do === "add" && j.lines) drawLines(j);
+  else show("lines", false);
+  for (const b of document.querySelectorAll("#membersPart button, #updatePart button, #pcButton, #codePart button")) {
     if (!$("work").contains(b)) b.disabled = running;
   }
   if (!j) return;
@@ -534,6 +615,8 @@ function drawJob(j) {
   }
   show("outcome", false);
   const q = j.question;
+  if (j.step === "waiting") byCode = true;
+  else if (j.step === "connecting") byCode = false;
   show("question", Boolean(q));
   show("qYes", Boolean(q));
   if (q && (q.id !== asked || redraw)) {
@@ -557,7 +640,7 @@ function drawJob(j) {
     $("qYes").textContent = host ? t("hostYes") : t("send");
     if (!host) $("qAnswer").focus();
   }
-  put("step", q ? "" : t(j.step));
+  put("step", q ? "" : t(byCode && j.step === "installing" ? "registering" : j.step));
 }
 
 // drawOutcome says once how it ended, above the form. After a failure the form still holds what was typed.
@@ -571,6 +654,11 @@ function drawOutcome(j) {
   $("outcome").className = failed ? "outcome bad" : "outcome";
   $("result").replaceChildren();
   put("jobError", failed && j.error !== "stopped" ? j.error : "");
+  for (const line of j.said || []) {
+    const p = document.createElement("p");
+    p.textContent = line;
+    $("result").append(p);
+  }
   if (!failed) {
     if (j.do === "add" || j.do === "guest") $("result").append(command("nlink " + j.name));
     if (j.commands) {
@@ -600,6 +688,7 @@ function draw() {
   show("logout", s.loggedIn);
   put("loginError", s.loginError ? t("loginFailed") + "\n" + s.loginError : "");
   show("machinesPart", ready);
+  drawUpdate(s);
   if (!ready) for (const id of ["addPart", "membersPart", "pcPart", "codePart"]) show(id, false);
   show("invited", Boolean(s.invited));
   show("codeForm", !s.invited && !(s.job && !s.job.done && place[s.job.do] === "codeWork"));

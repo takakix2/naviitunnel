@@ -236,18 +236,12 @@ var errOlderThere = errors.New("its nlink is older than this one: run  nlink upd
 
 // bring takes the whole roster to one machine, for an administrator.
 func (h heldRoster) bring(name string, m machine) error {
-	cmd, err := sshTo(name, m, askRoster)
-	if err != nil {
-		return err
-	}
 	b, err := json.Marshal(h)
 	if err != nil {
 		return err
 	}
-	var out, why bytes.Buffer
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = bytes.NewReader(b), &out, &why
-	runErr := cmd.Run()
-	for line := range bytes.Lines(out.Bytes()) {
+	out, why, runErr := runThere(name, m, askRoster, runRoster, string(b))
+	for line := range bytes.Lines([]byte(out)) {
 		var a rosterReply
 		if json.Unmarshal(line, &a) != nil || a.N == 0 && a.Error == "" {
 			continue
@@ -257,10 +251,10 @@ func (h heldRoster) bring(name string, m machine) error {
 		}
 		return nil
 	}
-	if strings.Contains(why.String(), "no machine is called roster") {
+	if strings.Contains(why, "no machine is called roster") {
 		return errOlderThere
 	}
-	return fmt.Errorf("it could not be reached: %w", errors.New(strings.TrimSpace(why.String())+" "+fmt.Sprint(runErr)))
+	return fmt.Errorf("it could not be reached: %w", errors.New(strings.TrimSpace(why)+" "+fmt.Sprint(runErr)))
 }
 
 // sshLine is the key as ssh writes it, with no comment.

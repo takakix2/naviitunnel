@@ -6,7 +6,7 @@
 
 [日本語](README.ja.md)
 
-**Log in to your Linux machine or Mac at home from any network.**
+**Log in to your Windows PC, Mac or Linux machine at home from any network.**
 
 There is no port to open on the router and no VPN to set up. The command is `nlink`; it runs on Windows, macOS and Linux.
 
@@ -45,8 +45,8 @@ This opens a page in your browser, where you log in and add your machines.
 </p>
 
 1. **Log in** with a Google or Apple account.
-2. **Add a machine.** Enter the user name and the address you use with `ssh`. Do this once, on the same network as the
-   machine. `nlink` installs itself there over SSH.
+2. **Add a machine.** "With a code" shows a command. Run it once on the machine: it installs `nlink` there and adds the
+   machine.
 3. **Connect** from anywhere: `nlink home`
 
 The page is served by `nlink` itself, to your computer only, and ends when you close it.
@@ -55,8 +55,15 @@ The same in a terminal:
 
 ```sh
 nlink login
-nlink add admin@192.168.1.20 --name home
+nlink add --name home      # prints a command to run on the machine
 nlink home
+```
+
+A Linux machine or Mac that accepts SSH logins can also be added by its address, from the same network ("Over SSH" on
+the page). There is nothing to do on the machine then.
+
+```sh
+nlink add admin@192.168.1.20 --name home
 ```
 
 To use another computer too, create a code under "Another computer of yours" on the page, and enter it in `nlink config`
@@ -67,13 +74,21 @@ on that computer. It does not have to be on the network of the machines.
 | | |
 | :--- | :--- |
 | Your computer | Windows, macOS or Linux, with an `ssh` client |
-| The machine | Linux with systemd and an SSH server (x86_64 or arm64), or a Mac |
+| The machine | Windows 11, a Mac, or Linux with systemd and an SSH server (x86_64 or arm64) |
 
-No root is needed on the machine. If it asks for one `sudo` command to keep running after a reboot, `nlink add` says so.
+No administrator rights (root) are needed on the machine. If it asks for one `sudo` command to keep running after a reboot, `nlink add` says so.
+
+If the machine has Windows:
+
+- Add it with a code (`nlink add --name NAME`).
+- It can be reached while it is awake and you are signed in to Windows.
+- There is no SSH server to set up. If it has none, `nlink` downloads OpenSSH from Microsoft for its own use.
+- A user name with a space in it does not work.
+- `--keep` and `--switch` (see below) are not available.
 
 If the machine is a Mac:
 
-- Before you add it, turn on Remote Login in System Settings > General > Sharing.
+- To add it over SSH, first turn on Remote Login in System Settings > General > Sharing.
 - It can be reached while it is awake and you are logged in at its screen.
 - `--switch` (see below) is not available.
 
@@ -83,14 +98,15 @@ If the machine is a Mac:
 | :--- | :--- |
 | `nlink config` | Log in, add machines and see them, on a page in your browser |
 | `nlink login` / `nlink logout` | Add this computer to your account, or take it out |
-| `nlink add USER@ADDRESS --name NAME` | Add a machine. `USER@ADDRESS` is what you give to `ssh` |
+| `nlink add --name NAME` | Add a machine. This prints a command to run on it |
+| `nlink add USER@ADDRESS --name NAME` | Add a Linux machine or Mac that accepts SSH logins. `USER@ADDRESS` is what you give to `ssh` |
 | `nlink NAME` | Log in to a machine |
 | `nlink NAME COMMAND` | Run one command there |
 | `nlink NAME --keep` | Log in to a shell that goes on when the connection is cut (see below) |
 | `nlink list` | List your machines |
 | `nlink forget NAME` | Remove a machine, and cut its connections |
 | `nlink pcs` | List the computers of your account |
-| `nlink update` | Update nlink on all machines to the version on this computer. This cuts their connections |
+| `nlink update` | Update nlink to the newest version, on this computer and on all machines. This cuts their connections |
 | `nlink usage` | Show the data that went through the relay this month, and the limit |
 | `nlink help` | Show the most used commands; `nlink help all` shows every one |
 
@@ -165,8 +181,9 @@ The relay is a service of Navii Labs, and its source is not part of this reposit
 
 ## Security
 
-- `nlink add` exchanges the machine's host key and your SSH key inside your own SSH login. They never come from the relay,
-  and `nlink` accepts no other host key afterwards.
+- The machine's host key and your SSH key are exchanged once, when you add the machine, and `nlink` accepts no other host
+  key afterwards. This happens inside your own SSH login, or, with a code, through the relay and encrypted with that code.
+  The relay never gets the code and cannot read them.
 - `nlink` runs its own SSH server on the machine, on 127.0.0.1 only. It takes keys and no passwords.
 - Private keys stay on the computer they were made on.
 - `nlink add` is refused in a login that came through the relay.

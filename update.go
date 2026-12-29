@@ -23,6 +23,7 @@ import (
 	"io"
 	"maps"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"slices"
@@ -42,6 +43,7 @@ const (
 type updateReply struct {
 	Done  bool   `json:"done"`
 	Error string `json:"error,omitempty"`
+	Sum   string `json:"sum,omitempty"` // from renew: SHA-256 of the new one, or "" if there is none
 }
 
 func sumOf(r io.Reader) (string, error) {
@@ -87,7 +89,17 @@ func updateMachine(ctx context.Context, name string, m machine, bin string) (boo
 	}
 	sum, err := sendUpdate(in, bufio.NewReader(out), bin)
 	in.Close()
-	cmd.Wait() // the restart has cut it off, or there is a better error
+	cmd.Wait()                       // the restart has cut it off, or there is a better error
+	if errors.Is(err, errNoSystem) { // whether it can be reached at all is not to be told from what cmd.exe makes of the script
+		if a, said := askToRenew(name, m); a != nil {
+			sum, err = a.Sum, nil
+			if a.Error != "" {
+				err = errors.New(a.Error)
+			}
+			why.Reset()
+			why.WriteString(said)
+		}
+	}
 	if err != nil {
 		if said := strings.TrimSpace(why.String()); said != "" {
 			err = fmt.Errorf("%w\n%s", err, said)
@@ -105,27 +117,39 @@ func updateMachine(ctx context.Context, name string, m machine, bin string) (boo
 			return false, errors.New("the new nlink could not be reached there, so the machine goes back to the one it had")
 		case <-time.After(time.Second):
 		}
-		settle, err := sshTo(name, m, "~/.nlink/bin/nlink settle "+sum)
-		if err != nil {
-			return false, err
-		}
-		settle.Stdin, settle.Stdout, settle.Stderr = nil, nil, nil
-		if b, err := settle.Output(); err == nil {
-			if _, err := readUpdateReply(bufio.NewReader(bytes.NewReader(b))); err == nil {
+		if out, _, err := runThere(name, m, "~/.nlink/bin/nlink settle "+sum, runSettle, sum+"\n"); err == nil {
+			if _, err := readUpdateReply(bufio.NewReader(strings.NewReader(out))); err == nil {
 				return true, nil
 			}
 		}
 	}
 }
 
+// errNoSystem is for a machine that has no sh to say what it is.
+var errNoSystem = errors.New("there is no nlink there that could be updated")
+
+// askToRenew has a machine with Windows get the newest release by itself. It returns nil if that is no such machine.
+func askToRenew(name string, m machine) (a *updateReply, said string) {
+	cmd, err := sshTo(name, m, "-s", runUpdate)
+	if err != nil {
+		return nil, ""
+	}
+	var why bytes.Buffer
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, &why
+	out, _ := cmd.Output() // cut off by the restart
+	for line := range bytes.Lines(out) {
+		if json.Unmarshal(line, &a) == nil && a != nil {
+			return a, why.String()
+		}
+	}
+	return nil, ""
+}
+
 // sendUpdate returns the SHA-256 of what was sent, or "" if there was no need.
 func sendUpdate(in io.Writer, out *bufio.Reader, bin string) (string, error) {
 	system, arch, there, err := readBanner(out)
-	if err != nil {
-		return "", err
-	}
-	if programNames[system] == "" {
-		return "", errors.New("there is no nlink there that could be updated")
+	if err != nil || programNames[system] == "" {
+		return "", errors.Join(errNoSystem, err)
 	}
 	program, err := programFor(system, arch, bin)
 	if err != nil {
@@ -163,13 +187,15 @@ func replace(out io.Writer) error {
 	return services.restart(unit)
 }
 
+var errNotAService = errors.New("nlink does not run as a service there, so it can only be updated by hand")
+
 func prepareReplacing() (unit string, err error) {
 	dir, err := linkDir()
 	if err != nil {
 		return "", err
 	}
 	if !services.active(serveUnit) {
-		return "", errors.New("nlink does not run as a service there, so it can only be updated by hand")
+		return "", errNotAService
 	}
 	// The own sshd goes on as it is: it would take everybody's work with it. With a switch it cannot be left out.
 	unit = serveUnit
@@ -222,9 +248,32 @@ func settle(sum string, out io.Writer) error {
 	return err
 }
 
+// updatable tells whether this computer may put its nlink there.
+func (m machine) updatable() bool { return m.Guest == nil && m.HostKey != "" }
+
+// updateHere brings this computer's own nlink up to date. That there is no telling is no reason to leave the machines.
+func updateHere(ctx context.Context, out io.Writer) (updated bool, err error) {
+	r, err := lookForRelease(ctx)
+	if err != nil {
+		fmt.Fprintf(out, "could not see whether there is a newer version: %v\n", err)
+		return false, nil
+	}
+	if r == nil {
+		fmt.Fprintf(out, "this computer is up to date (%s)\n", release)
+		return false, nil
+	}
+	fmt.Fprintf(out, "updating this computer to %s...\n", r.Version)
+	if err := updateSelf(ctx, r); err != nil {
+		return false, err
+	}
+	fmt.Fprintf(out, "this computer was updated to %s\n", r.Version)
+	return true, nil
+}
+
 func updateCommand(ctx context.Context, args []string, out io.Writer) error {
 	fs := newFlags("update")
 	bin := fs.String("bin", "", "the nlink program for that machine, if it is not next to this one")
+	machines := fs.Bool("machines", false, "only the machines, not this computer")
 	var names []string
 	for len(args) > 0 { // flags may follow the names
 		if err := fs.Parse(args); err != nil {
@@ -234,11 +283,29 @@ func updateCommand(ctx context.Context, args []string, out io.Writer) error {
 			names, args = append(names, args[0]), args[1:]
 		}
 	}
+	if len(names) == 0 && *bin == "" && !*machines && !ownRelay() {
+		if updated, err := updateHere(ctx, out); err != nil {
+			return err
+		} else if updated { // the new one knows best how to go on
+			self, err := os.Executable()
+			if err != nil {
+				return err
+			}
+			cmd := exec.CommandContext(ctx, self, "update", "--machines")
+			cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+			return cmd.Run()
+		}
+	}
+	return updateAll(ctx, names, *bin, out)
+}
+
+// updateAll updates the machines of these names, or without any all of them.
+func updateAll(ctx context.Context, names []string, bin string, out io.Writer) error {
 	all, err := loadMachines()
 	if err != nil {
 		return err
 	}
-	maps.DeleteFunc(all, func(_ string, m machine) bool { return m.Guest != nil || m.HostKey == "" })
+	maps.DeleteFunc(all, func(_ string, m machine) bool { return !m.updatable() })
 	if len(names) == 0 {
 		names = slices.Sorted(maps.Keys(all))
 	}
@@ -248,7 +315,7 @@ func updateCommand(ctx context.Context, args []string, out io.Writer) error {
 		if !ok {
 			return fmt.Errorf("no machine is called %s. See  nlink list  and  nlink help", name)
 		}
-		switch changed, err := updateMachine(ctx, name, m, *bin); {
+		switch changed, err := updateMachine(ctx, name, m, bin); {
 		case err != nil:
 			fmt.Fprintf(out, "%s was not updated: %v\n", name, err)
 			failed = true

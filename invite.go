@@ -8,7 +8,6 @@ package main
 // read or change it (code.go).
 
 import (
-	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
@@ -18,6 +17,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -117,16 +117,11 @@ const askGuest = `exec sh -c 'exec "$HOME/.nlink/bin/nlink" guest'`
 
 // askMachine runs  nlink guest  there, over an ordinary login.
 func askMachine(name string, m machine, r guestRequest) error {
-	cmd, err := sshTo(name, m, askGuest)
-	if err != nil {
-		return err
-	}
 	b, _ := json.Marshal(r)
-	var out bytes.Buffer
-	cmd.Stdin, cmd.Stdout = bytes.NewReader(b), &out
-	runErr := cmd.Run()
-	if _, err := readAnswer(out.Bytes()); err != nil {
-		if runErr != nil && out.Len() == 0 {
+	out, said, runErr := runThere(name, m, askGuest, runGuest, string(b))
+	io.WriteString(os.Stderr, said)
+	if _, err := readAnswer([]byte(out)); err != nil {
+		if runErr != nil && out == "" {
 			return fmt.Errorf("%s: %w (closed, or its nlink is older than this one:  nlink add  renews it)", name, runErr)
 		}
 		return fmt.Errorf("%s: %w", name, err)
@@ -213,13 +208,13 @@ func invite(ctx context.Context, args []string, out, say io.Writer) error {
 }
 
 func tellInvitation(ctx context.Context, c config, o inviteOptions, i invitation, code string, redeemBy time.Time, out, say io.Writer) {
-	may := i.User
+	may := readUser(i.User)
 	if o.command != "" {
 		may = "that one command"
 	}
 	fmt.Fprintf(say, "%s can log in to %s as %s until %s, and do there what %v can.\n"+
 		"Whoever has this first gets in. It works once, until %s:\n\n",
-		o.guest, o.machine, i.User, shown(i.Until), may, redeemBy.Local().Format("15:04"))
+		o.guest, o.machine, readUser(i.User), shown(i.Until), may, redeemBy.Local().Format("15:04"))
 	if c.givesProgram(ctx, "/join") {
 		fmt.Fprintf(out, "curl -fsSL %s/join | sh -s -- %s\n", c.Relay, code)
 		fmt.Fprint(say, "\nThey run that on Linux, a Mac or in Git Bash; it brings nlink along.")

@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -126,7 +125,7 @@ func guestCommand(dir, self string, in io.Reader) error {
 			return err
 		}
 		return changeKeys(dir, func(lines []string) ([]string, error) {
-			return append(lines, keyLine(once, "invite:"+r.Name, r.Redeem, "'"+self+"' redeem "+number)), nil
+			return append(lines, keyLine(once, "invite:"+r.Name, r.Redeem, forLoginShell(self)+" redeem "+number)), nil
 		})
 	case "remove":
 		return removeGuest(dir, r.Name)
@@ -191,7 +190,7 @@ const askForNote = "redeem note"
 func greet(command string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "sh", "-c", command)
+	cmd := shellCommand(ctx, command)
 	cmd.WaitDelay = time.Second
 	out, _ := cmd.Output()
 	if len(out) > 32<<10 {

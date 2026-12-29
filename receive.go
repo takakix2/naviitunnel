@@ -11,7 +11,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/user"
 	"runtime"
 	"strconv"
 	"strings"
@@ -74,7 +73,7 @@ func receive(in io.Reader, out io.Writer) error {
 	return nil
 }
 
-// prepare makes the keys and lets the owner's in. Nothing is started yet: the relay does not know the machine.
+// prepare makes the machine's keys. Nobody is let in and nothing is started yet: the other side may still stop.
 func prepare(home string, req addRequest) (sshd string, reply addReply, err error) {
 	dir := dirIn(home)
 	if throughRelay(os.Getenv("SSH_CONNECTION"), ownPort(dir)) {
@@ -86,11 +85,17 @@ func prepare(home string, req addRequest) (sshd string, reply addReply, err erro
 	if err := services.ready(); err != nil {
 		return "", reply, err
 	}
-	u, err := user.Current()
+	if _, err := plainKey(req.Key); err != nil {
+		return "", reply, err
+	}
+	name, err := userName()
 	if err != nil {
 		return "", reply, err
 	}
-	if sshd, err = findSSHD(); err != nil {
+	if name, err = writeUser(name); err != nil {
+		return "", reply, err
+	}
+	if sshd, err = needSSHD(dir); err != nil {
 		return "", reply, err
 	}
 	relay, err := checkRelayURL(req.Relay)
@@ -108,10 +113,7 @@ func prepare(home string, req addRequest) (sshd string, reply addReply, err erro
 	if err != nil {
 		return "", reply, err
 	}
-	if err := allowKey(dir, req.Key); err != nil {
-		return "", reply, err
-	}
-	reply = addReply{ID: machineID(key), HostKey: hostKey, User: u.Username}
+	reply = addReply{ID: machineID(key), HostKey: hostKey, User: name}
 	if req.Group != "" {
 		reply.Proof, err = proveOwner(key, relay, req.Group, req.TS)
 	}
@@ -131,7 +133,7 @@ func begin(home, sshd, userName, mode string) (note string, after switchState, e
 	if err := startOwnSSHD(home, sshd, port); err != nil {
 		return "", after, err
 	}
-	note = services.whenLoggedOut(userName)
+	note = services.whenLoggedOut(readUser(userName))
 	if hasSwitch(dir) {
 		now := time.Now().Round(0)
 		if err := setSwitch(dir, switchState{Opened: now, Until: now.Add(tryOpen)}); err != nil {

@@ -89,9 +89,9 @@ func parseAdd(args []string) (addOptions, error) {
 			return o, err
 		}
 	}
-	if o.dest == "" || strings.HasPrefix(o.dest, "-") || fs.NArg() > 0 {
-		return o, errors.New("usage: nlink add [USER@]ADDRESS [--name NAME] [-p PORT] [--switch | --always]\n" +
-			"USER and ADDRESS are the machine's, as in  ssh USER@ADDRESS")
+	if strings.HasPrefix(o.dest, "-") || fs.NArg() > 0 {
+		return o, errors.New("usage: nlink add [[USER@]ADDRESS] [--name NAME] [-p PORT] [--switch | --always]\n" +
+			"USER and ADDRESS are the machine's, as in  ssh USER@ADDRESS. Without them it prints a line to run on the machine")
 	}
 	switch {
 	case *withSwitch && *always:
@@ -121,11 +121,17 @@ func add(ctx context.Context, args []string) error {
 		return err
 	}
 
-	used, note, err := addMachine(ctx, c, pub, o, os.Stderr, func(step string) {
+	step := func(step string) {
 		if step == stepChecking {
 			fmt.Fprintln(stderr, "Checking the connection...")
 		}
-	})
+	}
+	var used, note string
+	if o.dest == "" {
+		used, note, err = addByCode(ctx, c, pub, o, os.Stderr, step, func(code string) { tellAddCode(ctx, c, code, stderr) })
+	} else {
+		used, note, err = addMachine(ctx, c, pub, o, os.Stderr, step)
+	}
 	if err != nil {
 		return err
 	}
@@ -139,6 +145,7 @@ func add(ctx context.Context, args []string) error {
 // What addMachine is doing.
 const (
 	stepConnecting = "connecting"
+	stepWaiting    = "waiting" // for somebody to run the line on the machine
 	stepInstalling = "installing"
 	stepChecking   = "checking"
 )
@@ -205,7 +212,7 @@ func readBanner(r *bufio.Reader) (system, arch, host string, err error) {
 	for { // a login shell may print things of its own first
 		line, err := r.ReadString('\n')
 		if err != nil {
-			return "", "", "", errors.New("could not log in there, or it has no sh")
+			return "", "", "", errors.New("could not log in there, or it has no sh. A machine with Windows is added with  nlink add --name NAME")
 		}
 		if rest, ok := strings.CutPrefix(strings.TrimSpace(line), bannerPrefix); ok {
 			if f := strings.Fields(rest); len(f) == 3 {
@@ -256,15 +263,9 @@ func readReply(r *bufio.Reader) (addReply, error) {
 
 // addOver is this side of the exchange. It returns the name the machine was given, and what is left to do there by hand.
 func addOver(ctx context.Context, c config, name string, request addRequest, in io.Writer, out io.Reader, program func(system, arch string) ([]byte, error)) (string, string, error) {
-	var g *group
-	if c.Group != "" {
-		var err error
-		if g, err = openGroup(ctx, c); err == nil {
-			err = g.mayManage()
-		}
-		if err != nil {
-			return "", "", err
-		}
+	g, err := groupToAddTo(ctx, c)
+	if err != nil {
+		return "", "", err
 	}
 	r := bufio.NewReader(out)
 	system, arch, host, err := readBanner(r)
@@ -272,17 +273,9 @@ func addOver(ctx context.Context, c config, name string, request addRequest, in 
 		return "", "", err
 	}
 	if programNames[system] == "" {
-		return "", "", fmt.Errorf("it runs %q; only Linux machines and Macs can be added so far", system)
+		return "", "", fmt.Errorf("it runs %q; only Linux machines and Macs can be added over ssh", system)
 	}
-	if name == "" {
-		host, _, _ = strings.Cut(strings.ToLower(host), ".")
-		name = host
-		if err := checkName(name); err != nil {
-			return "", "", fmt.Errorf("%w; choose one with --name", err)
-		}
-	}
-	all, err := loadMachines()
-	if err != nil {
+	if name, err = nameFor(name, host); err != nil {
 		return "", "", err
 	}
 	b, err := program(system, arch)
@@ -306,30 +299,64 @@ func addOver(ctx context.Context, c config, name string, request addRequest, in 
 	if err != nil {
 		return "", "", err
 	}
-	if _, _, _, _, err := ssh.ParseAuthorizedKey([]byte(got.HostKey)); err != nil || !validUser.MatchString(got.User) {
-		return "", "", errors.New("unexpected reply: no usable host key or user")
-	}
-	if old, ok := all[name]; ok && old.ID != got.ID {
-		return "", "", fmt.Errorf("%s is already another machine; choose another with --name", name)
-	}
-	if c.Group != "" && got.Proof == nil {
-		return "", "", errors.New("unexpected reply: the machine signed no proof")
-	}
-	// Enrolled before it starts to wait: a machine the relay does not know tries again only rarely.
-	m := machine{ID: got.ID, User: got.User, HostKey: got.HostKey}
-	if err := enrollMachine(ctx, c, name, m, got.Proof); err != nil {
+	if err := takeIn(ctx, c, g, name, got, in); err != nil {
 		return "", "", err
-	}
-	if g != nil {
-		if err := g.sendRoster(ctx, name, m, in); err != nil {
-			return "", "", err
-		}
 	}
 	if _, err := io.WriteString(in, "go\n"); err != nil {
 		return "", "", err
 	}
 	last, err := readReply(r)
 	return name, last.Note, err
+}
+
+// groupToAddTo returns nil without a login, and an error for whoever may not add machines.
+func groupToAddTo(ctx context.Context, c config) (*group, error) {
+	if c.Group == "" {
+		return nil, nil
+	}
+	g, err := openGroup(ctx, c)
+	if err == nil {
+		err = g.mayManage()
+	}
+	return g, err
+}
+
+// nameFor is the name that was chosen, or else one made from the machine's host name.
+func nameFor(chosen, host string) (string, error) {
+	if chosen != "" {
+		return chosen, nil
+	}
+	name, _, _ := strings.Cut(strings.ToLower(host), ".")
+	if err := checkName(name); err != nil {
+		return "", fmt.Errorf("%w; choose one with --name", err)
+	}
+	return name, nil
+}
+
+// takeIn makes the machine that answered so one of ours, and writes the roster it is to go by to roster. g is nil
+// without a login. It is enrolled before it starts to wait: a machine the relay does not know tries again only rarely.
+func takeIn(ctx context.Context, c config, g *group, name string, got addReply, roster io.Writer) error {
+	if _, _, _, _, err := ssh.ParseAuthorizedKey([]byte(got.HostKey)); err != nil || !validUser.MatchString(got.User) {
+		return errNoUser
+	}
+	all, err := loadMachines()
+	if err != nil {
+		return err
+	}
+	if old, ok := all[name]; ok && old.ID != got.ID {
+		return fmt.Errorf("%s is already another machine; choose another with --name", name)
+	}
+	if c.Group != "" && got.Proof == nil {
+		return errors.New("unexpected reply: the machine signed no proof")
+	}
+	m := machine{ID: got.ID, User: got.User, HostKey: got.HostKey}
+	if err := enrollMachine(ctx, c, name, m, got.Proof); err != nil {
+		return err
+	}
+	if g == nil {
+		return nil
+	}
+	return g.sendRoster(ctx, name, m, roster)
 }
 
 var validUser = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*\$?$`)

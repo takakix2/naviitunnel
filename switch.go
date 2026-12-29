@@ -173,7 +173,7 @@ func switchCommand(args []string) error {
 		return errors.New(usage)
 	}
 	if !canBeReached() {
-		return fmt.Errorf("%s is run on the machine to be reached (Linux or a Mac)", args[0])
+		return fmt.Errorf("%s is run on the machine to be reached (Linux, a Mac or Windows)", args[0])
 	}
 	dir, err := linkDir()
 	if err != nil {

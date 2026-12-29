@@ -6,6 +6,7 @@ package main
 // to ssh.
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -51,6 +52,8 @@ type page struct {
 	jobs       int
 	questions  int
 	invited    *ticket // into a group, until it is accepted or not
+	newer      *newRelease
+	updated    string // the release that was installed since this one started
 
 	asking sync.Mutex // held while a question is on the page
 	roster sync.Mutex // held by whoever may change what this computer holds of its group
@@ -65,7 +68,10 @@ type pageJob struct {
 	Done     bool      `json:"done"`
 	Name     string    `json:"name,omitempty"`
 	Commands string    `json:"commands,omitempty"` // for the one who was invited
+	Lines    []addLine `json:"lines,omitempty"`    // to run on the machine to add, while that is waited for
 	Until    string    `json:"until,omitempty"`
+	Machines bool      `json:"machines,omitempty"` // there are some to update as well
+	Said     []string  `json:"said,omitempty"`     // how it went with each of them
 	Note     string    `json:"note,omitempty"`
 	Error    string    `json:"error,omitempty"`
 
@@ -81,6 +87,10 @@ func (j *pageJob) in(w http.ResponseWriter) *pageJob {
 	}
 	said := *j
 	said.Note, said.Error = words(w, j.Note), words(w, j.Error)
+	said.Said = nil
+	for _, line := range j.Said {
+		said.Said = append(said.Said, words(w, line))
+	}
 	return &said
 }
 
@@ -116,6 +126,15 @@ func configPage(ctx context.Context, open func(string) error, say io.Writer) err
 	}
 	sshEnv = p.askEnv(self)
 	ask = func(prompt string) (string, error) { return p.ask(ctx, prompt) }
+
+	if !ownRelay() {
+		go func() { // once: without an answer the page says nothing
+			r, _ := lookForRelease(ctx)
+			p.mu.Lock()
+			p.newer = r
+			p.mu.Unlock()
+		}()
+	}
 
 	server := &http.Server{Handler: p, ReadHeaderTimeout: 10 * time.Second}
 	go server.Serve(listener)
@@ -290,6 +309,10 @@ func (p *page) api(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		reply(w, struct{}{})
+	case "/api/update":
+		p.update(w)
+	case "/api/update-machines":
+		p.updateMachines(w)
 	case "/api/add":
 		p.add(w, r)
 	case "/api/group":
@@ -329,6 +352,8 @@ func (p *page) state(w http.ResponseWriter) {
 	defer p.mu.Unlock()
 	reply(w, map[string]any{
 		"pc":         pcName(),
+		"version":    cmp.Or(p.updated, release),
+		"newer":      p.newer,
 		"loggedIn":   c.Group != "",
 		"ownRelay":   c.Group == "" && c.Token != "",
 		"hasKey":     noKey == nil,
@@ -444,15 +469,56 @@ func asksElsewhere(version string) bool {
 	return major > 8 || (major == 8 && minor >= 4)
 }
 
+func (p *page) update(w http.ResponseWriter) {
+	p.mu.Lock()
+	r := p.newer
+	p.mu.Unlock()
+	if r == nil {
+		refuse(w, "", "this computer is up to date ("+release+")")
+		return
+	}
+	p.start(w, "update", "updating", func(j *pageJob) error {
+		if err := updateSelf(j.ctx, r); err != nil {
+			return err
+		}
+		all, _ := loadMachines()
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.newer, p.updated = nil, r.Version
+		j.Name = r.Version
+		for _, m := range all {
+			j.Machines = j.Machines || m.updatable()
+		}
+		return nil
+	})
+}
+
+// updateMachines goes through all of them, and tells of each.
+func (p *page) updateMachines(w http.ResponseWriter) {
+	p.start(w, "update-machines", "updating", func(j *pageJob) error {
+		var said strings.Builder
+		err := updateAll(j.ctx, nil, "", &said)
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		j.Said = strings.Split(strings.TrimSpace(said.String()), "\n")
+		j.Machines = err != nil // to try again
+		return err
+	})
+}
+
 func (p *page) add(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		User, Host, Name, Pass string
 		Port                   int
 		Switch                 bool
+		Code                   bool // by a code, and none of the above but Name and Pass
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		refuse(w, "", err.Error())
 		return
+	}
+	if in.Code {
+		in.User, in.Host, in.Port, in.Switch = "", "", 0, false
 	}
 	o := addOptions{dest: in.Host, port: in.Port, name: in.Name, mode: "always"}
 	if o.port == 0 {
@@ -468,7 +534,7 @@ func (p *page) add(w http.ResponseWriter, r *http.Request) {
 	case in.User != "" && !validUser.MatchString(in.User):
 		refuse(w, "user", "that cannot be a user name")
 		return
-	case !validHost.MatchString(in.Host) || o.port < 1 || o.port > 65535:
+	case !in.Code && !validHost.MatchString(in.Host) || o.port < 1 || o.port > 65535:
 		refuse(w, "host", "that cannot be an address")
 		return
 	case o.name != "" && checkName(o.name) != nil:
@@ -506,11 +572,23 @@ func (p *page) add(w http.ResponseWriter, r *http.Request) {
 	}
 	p.start(w, "add", stepConnecting, func(j *pageJob) error {
 		var said tail
-		name, note, err := addMachine(j.ctx, c, pub, o, io.MultiWriter(os.Stderr, &said), func(step string) {
+		step := func(step string) {
 			p.mu.Lock()
-			j.Step = step
+			j.Step, j.Lines = step, nil
 			p.mu.Unlock()
-		})
+		}
+		var name, note string
+		var err error
+		if in.Code {
+			name, note, err = addByCode(j.ctx, c, pub, o, io.MultiWriter(os.Stderr, &said), step, func(code string) {
+				lines := addLines(j.ctx, c, code)
+				p.mu.Lock()
+				j.Lines = lines
+				p.mu.Unlock()
+			})
+		} else {
+			name, note, err = addMachine(j.ctx, c, pub, o, io.MultiWriter(os.Stderr, &said), step)
+		}
 		if err != nil {
 			return errors.New(strings.TrimSpace(err.Error() + "\n" + said.String()))
 		}
@@ -540,7 +618,7 @@ func (p *page) start(w http.ResponseWriter, do, step string, work func(*pageJob)
 		p.roster.Unlock()
 		p.mu.Lock()
 		defer p.mu.Unlock()
-		j.Done, j.Question = true, nil
+		j.Done, j.Question, j.Lines = true, nil, nil
 		switch {
 		case err == nil:
 		case ctx.Err() != nil:

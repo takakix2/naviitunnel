@@ -21,6 +21,7 @@ import (
 
 	"github.com/coder/websocket"
 	"golang.org/x/crypto/ssh"
+	"golang.org/x/term"
 )
 
 func guestKeyPath(name string) (string, error) {
@@ -43,7 +44,7 @@ func joinArgs(args []string) (code, relay, name string, sure bool, err error) {
 	fs := newFlags("join")
 	fs.StringVar(&name, "name", "", "what you will call the machine")
 	fs.StringVar(&relay, "relay", "", "the relay it is for")
-	fs.BoolVar(&sure, "yes", false, "for a group: do not ask")
+	fs.BoolVar(&sure, "yes", false, "for a group, and to be logged in to: do not ask")
 	if err := fs.Parse(args); err != nil {
 		return "", "", "", false, err
 	}
@@ -108,6 +109,18 @@ func join(ctx context.Context, args []string, say io.Writer) error {
 			return errors.New("this is an invitation into a group: run  nlink login  first, and then this again")
 		}
 		return joinGroup(ctx, c, t, sure, os.Stdin, say)
+	}
+	if t, ok := readToAdd(text); ok {
+		in := io.Reader(os.Stdin)
+		if !sure && !term.IsTerminal(int(os.Stdin.Fd())) { // as in  curl | sh , where the script comes that way
+			tty, err := os.Open("/dev/tty")
+			if err != nil {
+				return errors.New("there is no terminal to ask at whether this computer may be logged in to; if it may, add --yes")
+			}
+			defer tty.Close()
+			in = tty
+		}
+		return becomeMachine(ctx, cmp.Or(relay, hostedRelay), code, t, sure, in, say)
 	}
 	i, err := readInvitation(text)
 	if err != nil {
@@ -208,7 +221,7 @@ func runOver(ctx context.Context, name string, m machine, key ed25519.PrivateKey
 	defer ws.CloseNow()
 	conn := websocket.NetConn(ctx, ws, websocket.MessageBinary)
 	conn.SetDeadline(time.Now().Add(30 * time.Second))
-	c, chans, reqs, err := ssh.NewClientConn(conn, name, &ssh.ClientConfig{User: m.User,
+	c, chans, reqs, err := ssh.NewClientConn(conn, name, &ssh.ClientConfig{User: readUser(m.User),
 		Auth: []ssh.AuthMethod{ssh.PublicKeys(signer)}, HostKeyCallback: ssh.FixedHostKey(hostKey),
 		HostKeyAlgorithms: []string{hostKey.Type()}})
 	if err != nil {

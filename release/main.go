@@ -1,6 +1,7 @@
 // Release builds the archives to hand to people, one for each system, into dist/release:
 //
 //	go run ./release
+//	go run ./release updates  instead, signed, what nlink updates itself from, into dist/updates; see updates.go
 //	go run ./release relay    instead, what the relay hands out at /join, into relay/public
 //	go run ./release mac      instead, only what mac.sh signs; see mac.go
 //	go run ./release notices  instead, THIRD-PARTY-NOTICES.txt, after a change of what nlink is built with
@@ -24,6 +25,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -107,7 +109,7 @@ func writeTar(w io.Writer, dir string, files []file, at time.Time) error {
 	g := gzip.NewWriter(w)
 	t := tar.NewWriter(g)
 	for _, f := range files {
-		h := &tar.Header{Name: dir + "/" + f.name, Mode: f.mode, Size: int64(len(f.data)), ModTime: at}
+		h := &tar.Header{Name: path.Join(dir, f.name), Mode: f.mode, Size: int64(len(f.data)), ModTime: at}
 		if err := t.WriteHeader(h); err != nil {
 			return err
 		}
@@ -225,6 +227,9 @@ func forPeople() error {
 	return nil
 }
 
+// more holds what only the repository of NaviiTunnel itself can make.
+var more = map[string]func() error{}
+
 func main() {
 	log.SetFlags(0)
 	if err := os.Chdir(git("rev-parse", "--show-toplevel")); err != nil {
@@ -251,6 +256,9 @@ func main() {
 		}
 	default:
 		err = errors.New("usage: go run ./release [relay | mac | quic | notices] [--unsigned]")
+		if make := more[strings.Join(args, " ")]; make != nil {
+			err = make()
+		}
 	}
 	if err != nil {
 		log.Fatal(err)
