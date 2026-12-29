@@ -95,6 +95,10 @@ func main() {
 			reg("add", `HKCU\`+key, "/v", "Path", "/t", "REG_EXPAND_SZ", "/d", `%USERPROFILE%\mine;`, "/f")
 			t.Cleanup(func() { reg("delete", `HKCU\`+key, "/f") })
 			run := func(command string) (string, error) {
+				if shell == "powershell" {
+					// As every window of a new PC has it; it hides some of what .NET has.
+					command = "Import-Module PSReadLine -RequiredVersion 2.0.0; " + command
+				}
 				cmd := exec.Command(shell, "-NoProfile", "-Command", command)
 				cmd.Env = append(os.Environ(), "USERPROFILE="+home, "NLINK_TEST_KEY="+key)
 				b, err := cmd.CombinedOutput()

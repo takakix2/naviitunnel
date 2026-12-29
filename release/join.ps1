@@ -29,9 +29,12 @@
         $by = [Security.Cryptography.SHA256]::Create()
         try { -join ($by.ComputeHash($in) | ForEach-Object { $_.ToString('x2') }) } finally { $in.Dispose(); $by.Dispose() }
     }
-    $arch = switch ("$([Runtime.InteropServices.RuntimeInformation]::OSArchitecture)") {
-        'X64' { 'amd64' }
-        'Arm64' { 'arm64' }
+    # Not [RuntimeInformation]: the PSReadLine that Windows comes with puts an empty one in its place in every window.
+    # Not $env:PROCESSOR_ARCHITECTURE: that is this process's, not the computer's.
+    $system = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
+    $arch = switch ((Get-ItemProperty -LiteralPath $system).PROCESSOR_ARCHITECTURE) {
+        'AMD64' { 'amd64' }
+        'ARM64' { 'arm64' }
         default { throw "nlink: there is no program for $_ here, only for x64 and Arm64" }
     }
     $own = "nlink-windows-$arch"
