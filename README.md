@@ -162,19 +162,21 @@ It closes by itself, and a reboot does not prolong it.
 
 ## How it works
 
-```
-your computer               relay                     the machine
-nlink home
-  └ ssh ──────────────────▶  ◀────────────────────── nlink serve
-                                                        └▶ SSH server
+```mermaid
+flowchart LR
+    R(["relay"])
+    A["<b>your computer</b><br/>nlink"]
+    B["<b>the machine</b><br/>nlink"]
+    A -.- R
+    R -.- B
+    A ==>|direct| B
 ```
 
-Both sides connect outwards to the relay, so neither needs an open port or a fixed address. SSH runs inside, from end to
-end: the relay passes on encrypted data and cannot read it.
-
-When the two sides can reach each other directly, the connection moves off the relay by itself. For this they learn each
-other's internet address through the relay and Cloudflare's STUN server. A guest does not learn addresses inside your
-network. Setting `NLINK_DIRECT=off` on either side turns this off.
+- **The machine**: `nlink` connects out to the relay and waits, so it needs no open port and no fixed address.
+- **Your computer**: `nlink` makes the way to the machine, and SSH runs inside it.
+- **Direct**: a connection starts through the relay and moves off it by itself when the two sides can reach each other.
+  `NLINK_DIRECT=off` turns this off.
+- **Encryption**: SSH runs from end to end, and the relay cannot read what passes through it.
 
 The relay is a service of Navii Labs, and its source is not part of this repository. See the
 [Terms of Service](https://tunnel.navii.online/en/terms) and the [Privacy Policy](https://tunnel.navii.online/en/privacy).
@@ -186,6 +188,7 @@ The relay is a service of Navii Labs, and its source is not part of this reposit
   The relay never gets the code and cannot read them.
 - `nlink` runs its own SSH server on the machine, on 127.0.0.1 only. It takes keys and no passwords.
 - Private keys stay on the computer they were made on.
+- A guest does not learn addresses inside your network.
 - `nlink add` is refused in a login that came through the relay.
 - If a machine or a computer is stolen, `nlink forget` or `nlink pcs forget` shuts it out and cuts its connections. The
   others are not affected.
