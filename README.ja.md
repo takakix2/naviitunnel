@@ -155,15 +155,9 @@ nlink status    # 受け付けの状態と、ログインの記録を表示す�
 
 ## 仕組み
 
-```mermaid
-flowchart LR
-    R(["中継サーバー"])
-    A["<b>接続元の PC</b><br/>nlink"]
-    B["<b>接続先のマシン</b><br/>nlink"]
-    A -.- R
-    R -.- B
-    A ==>|直結| B
-```
+<p align="center">
+  <img src="assets/how-it-works.ja.svg" width="640" alt="接続元の PC と接続先のマシンの両方で nlink が動く。どちらも中継サーバーに接続し、直接通信できれば直結する">
+</p>
 
 - **接続先のマシン**: `nlink` が中継サーバーに接続したまま待ちます。自分から外へ接続するので、ポート開放も固定 IP アドレスも不要です。
 - **接続元の PC**: `nlink` が接続先までの道を作り、その中を SSH が通ります。

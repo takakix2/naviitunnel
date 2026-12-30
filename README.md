@@ -162,15 +162,9 @@ It closes by itself, and a reboot does not prolong it.
 
 ## How it works
 
-```mermaid
-flowchart LR
-    R(["relay"])
-    A["<b>your computer</b><br/>nlink"]
-    B["<b>the machine</b><br/>nlink"]
-    A -.- R
-    R -.- B
-    A ==>|direct| B
-```
+<p align="center">
+  <img src="assets/how-it-works.svg" width="640" alt="nlink runs on your computer and on the machine. Both connect to the relay, and to each other directly when they can">
+</p>
 
 - **The machine**: `nlink` connects out to the relay and waits, so it needs no open port and no fixed address.
 - **Your computer**: `nlink` makes the way to the machine, and SSH runs inside it.
