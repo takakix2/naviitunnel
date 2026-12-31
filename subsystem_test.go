@@ -1,10 +1,13 @@
 package main
 
 import (
+	"errors"
 	"os"
+	"os/exec"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Every command that is a subsystem on Windows has to be one that main knows.
@@ -27,5 +30,25 @@ func TestSubsystemsAreCommands(t *testing.T) {
 	}
 	if own := strings.Contains(sshdConfig(t.TempDir(), 22), "Subsystem nlink-"); own != (runtime.GOOS == "windows") {
 		t.Errorf("in sshd_config: %v", own)
+	}
+}
+
+func TestAProgramThatDoesNotEnd(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs sh")
+	}
+	started := time.Now()
+	if err := runWithin(200*time.Millisecond, exec.Command("sleep", "30")); !errors.Is(err, errNoAnswer) {
+		t.Errorf("no answer: %v", err)
+	}
+	if d := time.Since(started); d > 5*time.Second {
+		t.Errorf("gave up after %s", d)
+	}
+	if err := runWithin(20*time.Second, exec.Command("true")); err != nil {
+		t.Errorf("one that ends: %v", err)
+	}
+	var exit *exec.ExitError
+	if err := runWithin(20*time.Second, exec.Command("sh", "-c", "exit 3")); !errors.As(err, &exit) || exit.ExitCode() != 3 {
+		t.Errorf("one that fails: %v", err)
 	}
 }

@@ -123,10 +123,10 @@ Make your family or your colleagues members, and they log in to all machines of 
 own. A group can have up to 6 members.
 
 <p align="center">
-  <img src="assets/members.png" width="640" alt="The members on the page: a list of them, and a form to invite one">
+  <img src="assets/members.png" width="640" alt="The group on the page: a list of them, and a form to invite one">
 </p>
 
-Create an invitation code under "Members" on the page and send it to them. They enter it in `nlink config` on their own
+Create an invitation code under "Group" on the page and send it to them. They enter it in `nlink config` on their own
 computer. The first invitation starts the group, with you as its administrator. There can be any number of administrators.
 
 A member you remove can no longer log in to any of the machines, and is cut off if connected.

@@ -263,7 +263,12 @@ func list(ctx context.Context, out io.Writer) error {
 	return nil
 }
 
+// sshdState is how Windows' sshd tells the program it starts what its input and output are. Every program below inherits
+// it, and an ssh.exe among them takes it for its own: it then loses its input, or never ends.
+const sshdState = "c28fc6f98a2c44abbbd89d6a3037d0d9_POSIX_FD_STATE"
+
 func main() {
+	os.Unsetenv(sshdState)
 	log.SetFlags(log.Ldate | log.Ltime)
 	if answerSSH(os.Args[1:]) || answerFromPage(os.Args[1:]) {
 		return

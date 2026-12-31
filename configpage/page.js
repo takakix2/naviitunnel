@@ -43,8 +43,9 @@ const words = {
     bad_oldssh: "この PC の SSH クライアントは古いため、この画面からは追加できません。ターミナルで次のコマンドを実行してください。",
     working: "処理しています…", chooseText: "この PC 用の SSH 鍵を作成します。パスフレーズを設定してください。",
     chooseHint: "省略もできますが、その場合、この PC を使える人は誰でもすべてのマシンに接続できます。",
-    members: "メンバー", membersNote: "メンバーは、それぞれ自分のアカウントで、グループのすべてのマシンにログインできます。",
-    admin: "管理者", member: "メンバー", you: "自分", promote: "管理者にする", demote: "管理者から外す", forget: "グループから外す", leave: "グループから抜ける",
+    group: "グループ", groupNote: "家族や職場の人と、マシンを共有できます。最初の人を招待すると、グループができます。",
+    membersNote: "メンバーは、それぞれ自分のアカウントで、グループのすべてのマシンにログインできます。",
+    admin: "管理者", member: "メンバー", you: "自分", promote: "管理者にする", demote: "管理者から外す", stepDown: "管理者から抜ける", forget: "グループから外す", leave: "グループから抜ける",
     twice: "もう一度押すと実行します",
     oneAdmin: "管理者が 1 人だけです。その人の PC が使えなくなると、グループを変更できなくなります。もう 1 人を管理者にすることをおすすめします。",
     count: "{0} / {1} 人", full: "メンバーは {0} 人までです。新しい人を招待するには、先に誰かをグループから外してください。",
@@ -107,8 +108,9 @@ const words = {
     bad_oldssh: "The SSH client on this computer is too old for this page. Run this command in a terminal:",
     working: "Working…", chooseText: "An SSH key is created for this computer. Choose a passphrase for it.",
     chooseHint: "You can leave it empty, but then anyone who can use this computer can connect to all your machines.",
-    members: "Members", membersNote: "Members log in to all machines of the group, each with an account of their own.",
-    admin: "Administrator", member: "Member", you: "you", promote: "Make administrator", demote: "Remove as administrator", forget: "Remove from group", leave: "Leave group",
+    group: "Group", groupNote: "Share your machines with your family or your colleagues. The first invitation starts a group.",
+    membersNote: "Members log in to all machines of the group, each with an account of their own.",
+    admin: "Administrator", member: "Member", you: "you", promote: "Make admin", demote: "Remove as admin", stepDown: "Step down as admin", forget: "Remove from group", leave: "Leave group",
     twice: "Press again to confirm",
     oneAdmin: "There is only one administrator. If they lose their computer, nobody can change the group. Consider making another member an administrator.",
     count: "{0} of {1}", full: "A group can have up to {0} members. To invite someone new, remove another member first.",
@@ -393,9 +395,9 @@ function memberRow(m, g) {
   role.textContent = t(m.admin ? "admin" : "member") + (m.you ? " (" + t("you") + ")" : "");
   what.append(name, role);
   li.append(what);
-  const can = (word) => li.append(twice(word, () => change({ do: word, name: m.name }, "inviteError")));
+  const can = (does, word = does) => li.append(twice(word, () => change({ do: does, name: m.name }, "inviteError")));
   const lastAdmin = m.admin && g.members.filter((o) => o.admin).length === 1;
-  if (g.admin && !lastAdmin) can(m.admin ? "demote" : "promote");
+  if (g.admin && !lastAdmin) can(m.admin ? "demote" : "promote", m.admin && m.you ? "stepDown" : undefined);
   if (g.admin && !m.you) can("forget");
   if (m.you && !lastAdmin) can("leave");
   return li;
@@ -414,6 +416,9 @@ function drawGroup(g, hasMachines) {
   if (!g.several && (g.notIn || !hasMachines)) $("addPart").before($("codePart"));
   else $("pcPart").after($("codePart"));
   $("groupTitle").textContent = g.title;
+  // Somebody alone has no group to speak of yet, and may not want one.
+  $("groupNote").dataset.t = g.title || g.members.length > 1 ? "membersNote" : "groupNote";
+  put("groupNote", t($("groupNote").dataset.t));
   $("members").replaceChildren(...g.members.map((m) => memberRow(m, g)));
   show("oneAdmin", g.admin && g.members.length > 1 && g.members.filter((m) => m.admin).length === 1);
   const full = g.most > 0 && g.members.length >= g.most;

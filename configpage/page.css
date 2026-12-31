@@ -55,6 +55,8 @@ button.next { display: flex; align-items: center; gap: 4px; margin: 16px 0 0 aut
 ul { list-style: none; margin: 8px 0 0; padding: 0; }
 li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--border); }
 li .what { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+/* The buttons of the members line up as columns: one width for all of them, wide enough for the longest word. */
+#members button { min-width: 176px; }
 li .reach { font-size: 13px; }
 code { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: 13px; }
 .command { display: inline-flex; align-items: center; gap: 8px; }

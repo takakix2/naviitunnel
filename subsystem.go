@@ -11,6 +11,9 @@ import (
 	"os/exec"
 	"runtime"
 	"strings"
+	"sync/atomic"
+	"syscall"
+	"time"
 )
 
 // These are subsystems of our sshd on Windows, and what each of them runs.
@@ -38,7 +41,7 @@ func runThere(name string, m machine, script, subsystem, in string) (out, said s
 		}
 		var out, said bytes.Buffer
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = strings.NewReader(in), &out, &said
-		err = cmd.Run()
+		err = runWithin(answerWithin, cmd)
 		return out.String(), said.String(), err
 	}
 	out, said, err = run(script)
@@ -50,10 +53,46 @@ func runThere(name string, m machine, script, subsystem, in string) (out, said s
 	return out, said, err
 }
 
-// noShell tells whether a login worked, and the script did not. 255 is ssh's own, for a login that failed.
+// answerWithin is long enough for a person who has a passphrase to type.
+const answerWithin = 2 * time.Minute
+
+var errNoAnswer = errors.New("it did not answer")
+
+// runWithin is cmd.Run, but gives up when the time is over.
+func runWithin(limit time.Duration, cmd *exec.Cmd) error {
+	cmd.WaitDelay = 3 * time.Second // for what ssh has started and left behind with its output
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	var late atomic.Bool
+	timer := time.AfterFunc(limit, func() {
+		late.Store(true)
+		if runtime.GOOS == "windows" || cmd.Process.Signal(syscall.SIGTERM) != nil { // ssh puts the terminal right first
+			cmd.Process.Kill()
+		}
+	})
+	defer timer.Stop()
+	err := cmd.Wait()
+	if err != nil && late.Load() {
+		return errNoAnswer
+	}
+	if errors.Is(err, exec.ErrWaitDelay) {
+		return nil
+	}
+	return err
+}
+
+// noShell tells whether a login worked, and the script did not.
 func noShell(err error) bool {
 	var exit *exec.ExitError
-	return errors.As(err, &exit) && exit.ExitCode() != exitCut
+	return errors.As(err, &exit) && !neverIn(err)
+}
+
+// neverIn tells whether ssh failed by itself, and has said why, or was stopped, as by Ctrl-C at its password prompt:
+// that is -1, and a very large number on Windows. Up to 254 it is what ran there that failed.
+func neverIn(err error) bool {
+	var exit *exec.ExitError
+	return errors.As(err, &exit) && (exit.ExitCode() < 0 || exit.ExitCode() >= exitCut)
 }
 
 // forLoginShell writes a program's path for a command that sshd gives to the login shell. On Windows that is cmd.exe,

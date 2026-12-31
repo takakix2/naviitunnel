@@ -178,8 +178,11 @@ func addMachine(ctx context.Context, c config, pub string, o addOptions, errOut 
 		err = tryIt(ctx, c, used, errOut)
 	}
 	in.Close()
-	if werr := cmd.Wait(); err == nil && werr != nil {
+	werr := cmd.Wait()
+	if err == nil {
 		err = werr
+	} else if errors.Is(err, errNoShell) && (ctx.Err() != nil || neverIn(werr)) {
+		err = errNoLogin
 	}
 	if err != nil {
 		return "", "", fmt.Errorf("could not add %s: %w", o.dest, err)
@@ -207,12 +210,17 @@ func tryIt(ctx context.Context, c config, name string, errOut io.Writer) error {
 	return nil
 }
 
+var (
+	errNoLogin = errors.New("could not log in there")
+	errNoShell = errors.New("it has no sh. A machine with Windows is added with  nlink add --name NAME")
+)
+
 // readBanner waits for the line that bootstrap prints first.
 func readBanner(r *bufio.Reader) (system, arch, host string, err error) {
 	for { // a login shell may print things of its own first
 		line, err := r.ReadString('\n')
 		if err != nil {
-			return "", "", "", errors.New("could not log in there, or it has no sh. A machine with Windows is added with  nlink add --name NAME")
+			return "", "", "", errNoShell
 		}
 		if rest, ok := strings.CutPrefix(strings.TrimSpace(line), bannerPrefix); ok {
 			if f := strings.Fields(rest); len(f) == 3 {

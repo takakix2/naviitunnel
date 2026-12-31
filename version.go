@@ -8,7 +8,7 @@ import (
 
 // release is raised for everything that is handed out: programs that are older offer to update themselves. Set by the
 // linker for tests only.
-var release = "0.2.0"
+var release = "0.2.1"
 
 // version leads back to the commit this was built from, as the names of the archives do (release/main.go).
 func version() string {

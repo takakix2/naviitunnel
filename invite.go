@@ -121,6 +121,9 @@ func askMachine(name string, m machine, r guestRequest) error {
 	out, said, runErr := runThere(name, m, askGuest, runGuest, string(b))
 	io.WriteString(os.Stderr, said)
 	if _, err := readAnswer([]byte(out)); err != nil {
+		if errors.Is(runErr, errNoAnswer) {
+			return fmt.Errorf("%s: %w", name, runErr)
+		}
 		if runErr != nil && out == "" {
 			return fmt.Errorf("%s: %w (closed, or its nlink is older than this one:  nlink add  renews it)", name, runErr)
 		}
@@ -190,16 +193,21 @@ func invite(ctx context.Context, args []string, out, say io.Writer) error {
 	if err := c.call(ctx, http.MethodPut, "/guest?"+q.Encode(), nil, nil); err != nil {
 		return err
 	}
+	takeBack := func() { // also after Ctrl-C, or the name stays taken
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		c.call(ctx, http.MethodDelete, "/guest?"+url.Values{"id": {m.ID}, "pc": {pc}}.Encode(), nil, nil)
+	}
 	redeemBy := now.Add(min(redeemWithin, o.length)).Round(time.Second)
 	err = askMachine(o.machine, m, guestRequest{Do: "add", Name: o.guest, Until: i.Until, Redeem: redeemBy,
 		Once: strings.TrimSpace(string(ssh.MarshalAuthorizedKey(once))), Command: o.command, Welcome: o.welcome})
 	if err != nil {
-		c.call(ctx, http.MethodDelete, "/guest?"+url.Values{"id": {m.ID}, "pc": {pc}}.Encode(), nil, nil)
+		takeBack()
 		return err
 	}
 	code := newCode()
 	if err := c.leave(ctx, code, i, redeemBy); err != nil {
-		c.call(ctx, http.MethodDelete, "/guest?"+url.Values{"id": {m.ID}, "pc": {pc}}.Encode(), nil, nil)
+		takeBack()
 		askMachine(o.machine, m, guestRequest{Do: "remove", Name: o.guest})
 		return err
 	}

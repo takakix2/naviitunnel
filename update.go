@@ -89,7 +89,7 @@ func updateMachine(ctx context.Context, name string, m machine, bin string) (boo
 	}
 	sum, err := sendUpdate(in, bufio.NewReader(out), bin)
 	in.Close()
-	cmd.Wait()                       // the restart has cut it off, or there is a better error
+	werr := cmd.Wait()               // the restart has cut it off, or there is a better error
 	if errors.Is(err, errNoSystem) { // whether it can be reached at all is not to be told from what cmd.exe makes of the script
 		if a, said := askToRenew(name, m); a != nil {
 			sum, err = a.Sum, nil
@@ -98,6 +98,8 @@ func updateMachine(ctx context.Context, name string, m machine, bin string) (boo
 			}
 			why.Reset()
 			why.WriteString(said)
+		} else if neverIn(werr) {
+			err = errNoLogin
 		}
 	}
 	if err != nil {
@@ -149,7 +151,7 @@ func askToRenew(name string, m machine) (a *updateReply, said string) {
 func sendUpdate(in io.Writer, out *bufio.Reader, bin string) (string, error) {
 	system, arch, there, err := readBanner(out)
 	if err != nil || programNames[system] == "" {
-		return "", errors.Join(errNoSystem, err)
+		return "", errNoSystem
 	}
 	program, err := programFor(system, arch, bin)
 	if err != nil {
